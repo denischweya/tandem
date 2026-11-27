@@ -869,6 +869,7 @@ export interface components {
             install_id?: string;
             /** @enum {string} */
             platform?: "ios" | "android" | "web";
+            authorization_code?: string;
         };
         /** PendingInvitationResource */
         PendingInvitationResource: {

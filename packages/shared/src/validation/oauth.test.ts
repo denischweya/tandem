@@ -61,9 +61,19 @@ describe('OAuthSignInRequestSchema', () => {
       locale: 'en-GB',
       install_id: 'install-1',
       platform: 'ios',
+      authorization_code: 'one-time-code',
     });
 
     expect(parsed.given_name).toBe('Ada');
+    expect(parsed.authorization_code).toBe('one-time-code');
+  });
+
+  it("bounds Apple's authorization code", () => {
+    const body = (code: string) =>
+      OAuthSignInRequestSchema.safeParse({ id_token: 't', authorization_code: code });
+    expect(body('a'.repeat(2048)).success).toBe(true);
+    expect(body('a'.repeat(2049)).success).toBe(false);
+    expect(body('').success).toBe(false);
   });
 });
 

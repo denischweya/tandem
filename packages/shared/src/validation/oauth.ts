@@ -69,6 +69,7 @@ export const OAuthSignInRequestSchema = z.object({
   locale: z.string().trim().min(1).max(10).optional(),
   install_id: z.string().trim().min(1).max(255).optional(),
   platform: z.enum(['ios', 'android', 'web']).optional(),
+  authorization_code: z.string().trim().min(1).max(2048).optional(),
 });
 
 export type _OAuthSignInMatchesApi = Expect<
