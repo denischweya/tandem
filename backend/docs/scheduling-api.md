@@ -7,6 +7,7 @@ is `openapi.json`; this note records the behaviour a schema cannot express.
 | --- | --- | --- | --- |
 | `GET /me/busy-blocks` | the caller | - | - |
 | `PUT /me/busy-blocks` | the caller | - | `busy-blocks-sync`, 60/hour per user |
+| `DELETE /me/busy-blocks` | the caller | - | `busy-blocks-sync` (shared budget with PUT) |
 | `POST /plans/{plan}/availability-searches` | owner, admin | verified | `availability-search`, 30/hour per user |
 | `GET /plans/{plan}/suggestions` | any active member | - | - |
 | `PUT /plans/{plan}/suggestions/{suggestion}/response` | any active member | verified | - |
@@ -35,6 +36,16 @@ The upload is a replacement:
 - The window is recorded in `sync_cursors` (one row per user and source). That record is what tells the engine "this member's calendar is known for this period".
 
 `GET` returns the caller's schedule from now on, earliest first, capped at 5000 blocks. It returns `null` window fields before the first sync.
+
+### Withdrawing
+
+`DELETE /me/busy-blocks` returns 204. It is for a user who turned calendar access off, or who no longer marks any calendar as Busy:
+- An empty `PUT` cannot express that. It asserts "free for the whole window", which would make the user look free to every Plan.
+- `DELETE` removes every `device` block the caller has **and** their `device` sync cursor. With no cursor, the engine counts them as **unknown**, not free, for every slot until their next sync.
+- `GET` then returns the never-synced shape, with `null` windows and no blocks.
+- It is idempotent: calling it again, or before any sync, still returns 204.
+- It shares the `busy-blocks-sync` limiter with `PUT`, so one hourly budget covers every write to the caller's busy data.
+- Searches already stored keep their counts. Only later searches see the change.
 
 Only intervals and a tentative flag are stored, never a title, location or attendee. The blocks are visible only to their owner; no route returns another user's blocks. Deleting the account deletes the blocks and the cursor straight away.
 
