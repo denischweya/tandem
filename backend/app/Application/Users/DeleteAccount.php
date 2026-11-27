@@ -26,9 +26,9 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Spec §9.3 steps 1-5, in one transaction with the outbox event. Cycle 1's procedure is
- * narrower than full §127 because there are no calendar connections, provider tokens or
- * linked OAuth identities yet; the calendar cycle adds the revocation steps where those
- * connections first exist.
+ * narrower than full §127 because there are no calendar connections or provider tokens yet;
+ * the calendar cycle adds the revocation steps where those connections first exist. Linked
+ * OAuth identities (ADR 0008) are deleted with the account's devices.
  *
  * Plus the two clauses the Wave 2 design document's §14.1 adds to spec §9.3 (recorded in its
  * §19 amendment table): the departing user's outstanding invites are revoked, and the `email`
@@ -181,6 +181,11 @@ final readonly class DeleteAccount
             // now rather than waiting for the day-30 purge's cascade.
             ManualBusyBlock::query()->where('user_id', $user->id)->delete();
             SyncCursor::query()->where('user_id', $user->id)->delete();
+
+            // Removed now, not left to the day-30 purge's cascade: a soft-deleted account must
+            // not be reachable through Google or Apple during its grace window, and a later
+            // sign-in with the same provider account must not find a link to it.
+            $user->oauthIdentities()->delete();
 
             // Step 5. A soft delete: users.deleted_at exists so the day-30 purge
             // (App\Console\Commands\PurgeDeletedUsersCommand) has something to find, and so
