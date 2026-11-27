@@ -13,6 +13,7 @@ use App\Domain\Scheduling\MemberCalendar;
 use App\Models\ManualBusyBlock;
 use App\Models\SyncCursor;
 use DateTimeImmutable;
+use DateTimeZone;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -32,6 +33,14 @@ final readonly class EloquentBusyBlockRepository implements BusyBlockRepository
 
     public function replaceWindow(string $userId, BusySource $source, DateTimeImmutable $windowStart, DateTimeImmutable $windowEnd, array $blocks, DateTimeImmutable $syncedAt): void
     {
+        // The window arrives with whatever offset the client sent. Both the query bindings and
+        // the datetime casts below format instants as a bare 'Y-m-d H:i:s', dropping the offset,
+        // and Postgres then reads that wall time as UTC - so a +03:00 window was stored and
+        // matched three hours late. Normalising to UTC first makes the wall time the instant.
+        $utc = new DateTimeZone('UTC');
+        $windowStart = $windowStart->setTimezone($utc);
+        $windowEnd = $windowEnd->setTimezone($utc);
+
         DB::transaction(function () use ($userId, $source, $windowStart, $windowEnd, $blocks, $syncedAt): void {
             // Overlapping, not contained: a stored block straddling the window edge belongs to
             // the device's current view of that span, which the upload has just restated.

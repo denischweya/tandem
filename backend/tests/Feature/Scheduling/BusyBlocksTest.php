@@ -7,6 +7,7 @@ use App\Models\SyncCursor;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 use function Pest\Laravel\deleteJson;
 use function Pest\Laravel\getJson;
@@ -83,6 +84,39 @@ it('replaces only the blocks that overlap the new window, and clips uploads to i
         ->assertJsonPath('data.blocks.0.start', Carbon::parse(busyDay(8))->format(DATE_RFC3339_EXTENDED))
         ->assertJsonPath('data.blocks.1.end', Carbon::parse(busyDay(22))->format(DATE_RFC3339_EXTENDED))
         ->assertJsonPath('data.window_start', Carbon::parse(busyDay(17))->format(DATE_RFC3339_EXTENDED));
+});
+
+it('honours the offset on a window given in local time, for the stored window and the replacement', function (): void {
+    $user = User::factory()->hasProfile()->create();
+    $token = $user->createToken('t')->plainTextToken;
+    $day = Carbon::now('UTC')->addDays(7)->format('Y-m-d');
+
+    // 08:00-09:00 UTC lies inside a 10:00-20:00 +03:00 window (07:00-17:00 UTC), but outside
+    // the 10:00-20:00 UTC window the offset-dropping bug read it as.
+    ManualBusyBlock::query()->forceCreate([
+        'id' => (string) Str::uuid7(),
+        'user_id' => $user->id,
+        'source' => 'device',
+        'starts_at' => Carbon::parse($day.'T08:00:00Z'),
+        'ends_at' => Carbon::parse($day.'T09:00:00Z'),
+        'tentative' => false,
+    ]);
+
+    $response = withToken($token)->putJson('/api/v1/me/busy-blocks', [
+        'window_start' => $day.'T10:00:00+03:00',
+        'window_end' => $day.'T20:00:00+03:00',
+        'blocks' => [],
+    ])->assertOk();
+
+    // 10:00+03:00 is 07:00 UTC, not 10:00 UTC.
+    $response->assertJsonPath('data.window_start', Carbon::parse($day.'T07:00:00Z')->format(DATE_RFC3339_EXTENDED));
+    $response->assertJsonPath('data.window_end', Carbon::parse($day.'T17:00:00Z')->format(DATE_RFC3339_EXTENDED));
+
+    $cursor = SyncCursor::query()->where('user_id', $user->id)->sole();
+    expect($cursor->window_start->getTimestamp())->toBe(Carbon::parse($day.'T07:00:00Z')->getTimestamp());
+
+    // The 08:00 UTC block sat inside the real window, so the empty upload replaced it.
+    expect(ManualBusyBlock::query()->where('user_id', $user->id)->count())->toBe(0);
 });
 
 it('accepts an empty upload as "free for the whole window"', function (): void {
