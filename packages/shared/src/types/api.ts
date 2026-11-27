@@ -20,6 +20,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/plans/{plan}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["plans.members.index"];
+        put?: never;
+        post: operations["plans.members.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/plans/{plan}/messages/{message}/reactions": {
         parameters: {
             query?: never;
@@ -116,6 +132,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["groups.index"];
+        put?: never;
+        post: operations["groups.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/groups/{group}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["groups.show"];
+        put?: never;
+        post?: never;
+        delete: operations["groups.destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["groups.update"];
+        trace?: never;
+    };
+    "/groups/{group}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["groups.members.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/groups/{group}/members/{user}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["groups.members.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/plans/{plan}/invites": {
         parameters: {
             query?: never;
@@ -126,6 +206,22 @@ export interface paths {
         get: operations["plans.invites.index"];
         put?: never;
         post: operations["plans.invites.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["people.index"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -212,16 +308,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/plans/{plan}/members": {
+    "/invitations": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["plans.members.index"];
+        get: operations["invitations.index"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invitations/{plan}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["invitations.accept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invitations/{plan}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["invitations.decline"];
         delete?: never;
         options?: never;
         head?: never;
@@ -364,15 +492,40 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AddGroupMembersRequest */
+        AddGroupMembersRequest: {
+            user_ids: string[];
+        };
+        /** AddPlanMembersRequest */
+        AddPlanMembersRequest: {
+            user_ids?: string[];
+            /** Format: uuid */
+            group_id?: string;
+        };
         /** AddReactionRequest */
         AddReactionRequest: {
             /** @enum {string} */
             reaction: "👍" | "❤️" | "😂" | "🎉" | "❓";
         };
+        /** AddedPlanMemberResource */
+        AddedPlanMemberResource: {
+            user_id: string;
+            display_name: string;
+        };
+        /** AddedPlanMembersResource */
+        AddedPlanMembersResource: {
+            invited: components["schemas"]["AddedPlanMemberResource"][];
+            unchanged_user_ids: string[];
+        };
         /** ChangeMemberRoleRequest */
         ChangeMemberRoleRequest: {
             /** @enum {string} */
             role: "owner" | "admin" | "member";
+        };
+        /** CreateGroupRequest */
+        CreateGroupRequest: {
+            name: string;
+            user_ids?: string[];
         };
         /** CreatePlanRequest */
         CreatePlanRequest: {
@@ -389,6 +542,24 @@ export interface components {
         ForgotPasswordRequest: {
             /** Format: email */
             email: string;
+        };
+        /** GroupMemberResource */
+        GroupMemberResource: {
+            user_id: string;
+            display_name: string;
+            /** Format: date-time */
+            added_at: string;
+        };
+        /** GroupResource */
+        GroupResource: {
+            id: string;
+            name: string;
+            member_count: number;
+            members: components["schemas"]["GroupMemberResource"][];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
         };
         /** InvitePlanMemberRequest */
         InvitePlanMemberRequest: {
@@ -417,6 +588,14 @@ export interface components {
             /** @enum {string} */
             platform?: "ios" | "android" | "web";
         };
+        /** PersonResource */
+        PersonResource: {
+            user_id: string;
+            display_name: string;
+            shared_plan_count: number;
+            /** Format: date-time */
+            last_planned_at: string;
+        };
         /** PlanActivityResource */
         PlanActivityResource: {
             id: string;
@@ -430,6 +609,15 @@ export interface components {
             };
             /** Format: date-time */
             created_at: string;
+        };
+        /** PlanInvitationResource */
+        PlanInvitationResource: {
+            plan_id: string;
+            plan_title: string;
+            owner_display_name: string;
+            member_count: number;
+            /** Format: date-time */
+            invited_at: string;
         };
         /** PlanInviteCreatedResource */
         PlanInviteCreatedResource: {
@@ -540,6 +728,10 @@ export interface components {
             /** Format: date-time */
             refresh_token_expires_at: string;
             user: components["schemas"]["UserResource"];
+        };
+        /** UpdateGroupRequest */
+        UpdateGroupRequest: {
+            name: string;
         };
         /** UpdatePlanRequest */
         UpdatePlanRequest: {
@@ -662,6 +854,123 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "plans.members.index": {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                plan: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `PlanMemberResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PlanMemberResource"][];
+                        meta: {
+                            next_cursor: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Either no Plan with this id exists, or the signed-in user is not an active member of it. The two answers are deliberately identical. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "plans.members.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AddPlanMembersRequest"];
+            };
+        };
+        responses: {
+            /** @description `AddedPlanMembersResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AddedPlanMembersResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description The signed-in user is a member of this Plan but may not add people to it (only the owner and admins can), or has not verified their email address. The body says which. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            /** @description Either no Plan with this id exists, or the signed-in user is not an active member of it. The two answers are deliberately identical. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            /** @description The Plan is archived, or it is private. Nobody can be added to either. The body says which. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many invitations: 50 per day from this account, or 20 per hour for this Plan, shared with invite links and email invites. Carries Retry-After. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
         };
     };
     "plans.messages.reactions.store": {
@@ -1124,6 +1433,280 @@ export interface operations {
             };
         };
     };
+    "groups.index": {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `GroupResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["GroupResource"][];
+                        meta: {
+                            next_cursor: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "groups.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateGroupRequest"];
+            };
+        };
+        responses: {
+            /** @description `GroupResource` */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["GroupResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description The signed-in user already has the maximum number of groups (50). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many group changes from this account: 60 per hour. Carries Retry-After. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "groups.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `GroupResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["GroupResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No group with this id belongs to the signed-in user. A group owned by someone else answers exactly the same way. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "groups.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No group with this id belongs to the signed-in user. A group owned by someone else answers exactly the same way. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "groups.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateGroupRequest"];
+            };
+        };
+        responses: {
+            /** @description `GroupResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["GroupResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No group with this id belongs to the signed-in user. A group owned by someone else answers exactly the same way. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "groups.members.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddGroupMembersRequest"];
+            };
+        };
+        responses: {
+            /** @description `GroupResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["GroupResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No group with this id belongs to the signed-in user. A group owned by someone else answers exactly the same way. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many group changes from this account: 60 per hour. Carries Retry-After. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "groups.members.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group: string;
+                user: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Either no group with this id belongs to the signed-in user, or the named person is not in it. The body says which. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
     "plans.invites.index": {
         parameters: {
             query?: never;
@@ -1243,6 +1826,37 @@ export interface operations {
                     };
                 };
             };
+        };
+    };
+    "people.index": {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `PersonResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PersonResource"][];
+                        meta: {
+                            next_cursor: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
         };
     };
     "plans.messages.index": {
@@ -1537,12 +2151,39 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
-    "plans.members.index": {
+    "invitations.index": {
         parameters: {
             query?: {
                 limit?: number;
                 cursor?: string;
             };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `PlanInvitationResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PlanInvitationResource"][];
+                        meta: {
+                            next_cursor: string | null;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "invitations.accept": {
+        parameters: {
+            query?: never;
             header?: never;
             path: {
                 plan: string;
@@ -1551,22 +2192,19 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Array of `PlanMemberResource` */
+            /** @description `PlanResource` */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["PlanMemberResource"][];
-                        meta: {
-                            next_cursor: string | null;
-                        };
+                        data: components["schemas"]["PlanResource"];
                     };
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description Either no Plan with this id exists, or the signed-in user is not an active member of it. The two answers are deliberately identical. */
+            /** @description There is no pending invitation to this Plan for the signed-in user: it was never sent, was already answered, or the Plan has been archived. The answers are deliberately identical. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1577,7 +2215,38 @@ export interface operations {
                     };
                 };
             };
-            422: components["responses"]["ValidationException"];
+        };
+    };
+    "invitations.decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description There is no pending invitation to this Plan for the signed-in user: it was never sent or was already answered. The answers are deliberately identical. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
         };
     };
     "plans.members.destroy": {
