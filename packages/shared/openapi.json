@@ -593,6 +593,38 @@
                         }
                     }
                 }
+            },
+            "delete": {
+                "operationId": "me.busy-blocks.destroy",
+                "tags": [
+                    "BusyBlocks"
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "429": {
+                        "description": "Too many busy-block syncs from this account: 60 per hour. Carries Retry-After.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
             }
         },
         "/plans/{plan}/event": {

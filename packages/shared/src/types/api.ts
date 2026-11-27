@@ -78,7 +78,7 @@ export interface paths {
         get: operations["me.busy-blocks.show"];
         put: operations["me.busy-blocks.update"];
         post?: never;
-        delete?: never;
+        delete: operations["me.busy-blocks.destroy"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1463,6 +1463,36 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+            /** @description Too many busy-block syncs from this account: 60 per hour. Carries Retry-After. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "me.busy-blocks.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
             /** @description Too many busy-block syncs from this account: 60 per hour. Carries Retry-After. */
             429: {
                 headers: {
