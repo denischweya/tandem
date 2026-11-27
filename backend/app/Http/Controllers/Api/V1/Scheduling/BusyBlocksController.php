@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1\Scheduling;
 
 use App\Application\Scheduling\GetMyBusyBlocks;
 use App\Application\Scheduling\SyncDeviceBusyBlocks;
+use App\Application\Scheduling\WithdrawDeviceBusyBlocks;
 use App\Http\Controllers\Concerns\RequiresAuthenticatedUser;
 use App\Http\Requests\Api\V1\Scheduling\SyncBusyBlocksRequest;
 use App\Http\Resources\Api\V1\Scheduling\BusyScheduleResource;
@@ -40,5 +41,21 @@ final class BusyBlocksController
         $user = $this->requireAuthenticatedUser($request->user(), 'PUT /me/busy-blocks');
 
         return BusyScheduleResource::make($sync->execute($user, $request->windowStart(), $request->windowEnd(), $request->blocks()));
+    }
+
+    // Withdraw my device busy blocks.
+    //
+    // Deletes every device busy block of the signed-in user and forgets every window synced so
+    // far, so scheduling counts them as unknown - not free - until their next sync. For a user
+    // who turned calendar access off or stopped sharing every calendar; an empty sync would
+    // instead claim they are free. Idempotent. Shares the sync rate limit.
+    #[Response(status: 429, description: 'Too many busy-block syncs from this account: 60 per hour. Carries Retry-After.', type: 'array{message: string}')]
+    public function destroy(Request $request, WithdrawDeviceBusyBlocks $withdraw): \Illuminate\Http\Response
+    {
+        $user = $this->requireAuthenticatedUser($request->user(), 'DELETE /me/busy-blocks');
+
+        $withdraw->execute($user);
+
+        return response()->noContent();
     }
 }

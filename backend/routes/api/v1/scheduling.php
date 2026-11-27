@@ -22,6 +22,10 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::put('/me/busy-blocks', [BusyBlocksController::class, 'update'])
         ->middleware('throttle:busy-blocks-sync')
         ->name('me.busy-blocks.update');
+    // Same limiter as the sync, on purpose: one budget for every write to the caller's busy data.
+    Route::delete('/me/busy-blocks', [BusyBlocksController::class, 'destroy'])
+        ->middleware('throttle:busy-blocks-sync')
+        ->name('me.busy-blocks.destroy');
 
     // `verified`: replaces the suggestion list every member sees. Throttled: the one
     // CPU-bound endpoint in the API.

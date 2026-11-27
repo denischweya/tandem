@@ -443,6 +443,8 @@ it('declares every error status the application itself raises', function (): voi
         // AvailabilitySearchTest.php, SuggestionsTest.php and ConfirmSuggestionTest.php
         // (role, non-member, stale/foreign suggestion, archived Plan, unverified cases).
         ['put', '/me/busy-blocks', '429'],
+        // Withdrawal shares the sync budget: BusyBlocksTest.php "charges a withdrawal to the same hourly budget".
+        ['delete', '/me/busy-blocks', '429'],
         ['post', '/plans/{plan}/availability-searches', '403'],
         ['post', '/plans/{plan}/availability-searches', '404'],
         ['post', '/plans/{plan}/availability-searches', '409'],
@@ -747,8 +749,8 @@ it('wraps every success response in the data envelope', function (): void {
     // response, confirm) and one bodyless (cancel the event); people and groups add ten
     // enveloped and four bodyless. The verification-email resend adds two bodyless (its 202
     // and its 204). OAuth (ADR 0008) adds two enveloped (sign-in, list identities) and one
-    // bodyless (unlink).
-    expect([$enveloped, $bodyless])->toBe([39, 18]);
+    // bodyless (unlink). Withdrawing busy blocks adds one bodyless.
+    expect([$enveloped, $bodyless])->toBe([39, 19]);
 });
 
 it('publishes both session expiries as date-time, not as a bare string', function (): void {
@@ -1374,6 +1376,8 @@ it('publishes the IANA note on registration timezone, and no other prose anywher
         'paths./me/busy-blocks.get.responses.200.description',
         'paths./me/busy-blocks.put.responses.200.description',
         'paths./me/busy-blocks.put.responses.429.description',
+        'paths./me/busy-blocks.delete.responses.204.description',
+        'paths./me/busy-blocks.delete.responses.429.description',
         'paths./plans/{plan}/availability-searches.post.responses.201.description',
         'paths./plans/{plan}/availability-searches.post.responses.403.description',
         'paths./plans/{plan}/availability-searches.post.responses.404.description',

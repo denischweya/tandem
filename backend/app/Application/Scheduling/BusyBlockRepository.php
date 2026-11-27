@@ -19,6 +19,12 @@ interface BusyBlockRepository
      */
     public function replaceWindow(string $userId, BusySource $source, DateTimeImmutable $windowStart, DateTimeImmutable $windowEnd, array $blocks, DateTimeImmutable $syncedAt): void;
 
+    /**
+     * Deletes every block of $source the user has and the sync cursor recording its coverage,
+     * so the engine counts them as unknown again rather than free.
+     */
+    public function forget(string $userId, BusySource $source): void;
+
     /** The user's own blocks of $source that end after $after, earliest first. */
     public function scheduleFor(string $userId, BusySource $source, DateTimeImmutable $after): BusySchedule;
 

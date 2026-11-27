@@ -258,3 +258,23 @@ it('throttles one user to thirty searches an hour', function (): void {
 
     withToken($token)->postJson("/api/v1/plans/{$plan->id}/availability-searches", eveningSearch(['limit' => 1]))->assertTooManyRequests();
 });
+
+it('counts a member who withdrew their busy data as unknown, not free', function (): void {
+    [$plan, $owner, $admin, $planMember] = schedulingPlan();
+
+    syncedBusy($owner);
+    syncedBusy($admin);
+    syncedBusy($planMember);
+
+    $before = withToken(bearerFor($owner))->postJson("/api/v1/plans/{$plan->id}/availability-searches", eveningSearch())
+        ->assertCreated()
+        ->json('data');
+    expect([$before['members_with_data'], $before['suggestions'][0]['free_count'], $before['suggestions'][0]['unknown_count']])->toBe([3, 3, 0]);
+
+    withToken(bearerFor($planMember))->deleteJson('/api/v1/me/busy-blocks')->assertNoContent();
+
+    $after = withToken(bearerFor($owner))->postJson("/api/v1/plans/{$plan->id}/availability-searches", eveningSearch())
+        ->assertCreated()
+        ->json('data');
+    expect([$after['members_with_data'], $after['suggestions'][0]['free_count'], $after['suggestions'][0]['unknown_count'], $after['suggestions'][0]['score']])->toBe([2, 2, 1, 75]);
+});

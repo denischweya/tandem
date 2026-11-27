@@ -22,6 +22,14 @@ final readonly class EloquentBusyBlockRepository implements BusyBlockRepository
     /** The most blocks a schedule read returns; the upload limit keeps a real user far below. */
     private const READ_CAP = 5000;
 
+    public function forget(string $userId, BusySource $source): void
+    {
+        DB::transaction(function () use ($userId, $source): void {
+            ManualBusyBlock::query()->where('user_id', $userId)->where('source', $source->value)->delete();
+            SyncCursor::query()->where('user_id', $userId)->where('source', $source->value)->delete();
+        });
+    }
+
     public function replaceWindow(string $userId, BusySource $source, DateTimeImmutable $windowStart, DateTimeImmutable $windowEnd, array $blocks, DateTimeImmutable $syncedAt): void
     {
         DB::transaction(function () use ($userId, $source, $windowStart, $windowEnd, $blocks, $syncedAt): void {

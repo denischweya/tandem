@@ -117,6 +117,7 @@ it('accounts for every api/v1 route as Wave 1a, a Plan route, or a named exempti
         // caller's own data, so there is nobody for whom it could be a non-member 404.
         'get /me/busy-blocks',
         'put /me/busy-blocks',
+        'delete /me/busy-blocks',
         'get /people',
         'get /groups',
         'post /groups',

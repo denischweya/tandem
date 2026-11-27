@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 
+use function Pest\Laravel\deleteJson;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\putJson;
 use function Pest\Laravel\withToken;
@@ -149,4 +150,51 @@ it('deletes a user\'s busy data immediately when they delete their account', fun
 
     expect(ManualBusyBlock::query()->where('user_id', $user->id)->count())->toBe(0);
     expect(SyncCursor::query()->where('user_id', $user->id)->count())->toBe(0);
+});
+
+it('withdraws every device block and the synced window, reverting the caller to "never synced"', function (): void {
+    $user = User::factory()->hasProfile()->create();
+    $other = User::factory()->hasProfile()->create();
+    $token = $user->createToken('t')->plainTextToken;
+
+    withToken($token)->putJson('/api/v1/me/busy-blocks', busyPayload([['start' => busyDay(18), 'end' => busyDay(20)]]))->assertOk();
+    forgetAuthenticatedUser();
+    withToken($other->createToken('t')->plainTextToken)->putJson('/api/v1/me/busy-blocks', busyPayload([['start' => busyDay(18), 'end' => busyDay(20)]]))->assertOk();
+    forgetAuthenticatedUser();
+
+    withToken($token)->deleteJson('/api/v1/me/busy-blocks')->assertNoContent();
+
+    expect(ManualBusyBlock::query()->where('user_id', $user->id)->count())->toBe(0);
+    expect(SyncCursor::query()->where('user_id', $user->id)->count())->toBe(0);
+    // Another user's data is untouched.
+    expect(ManualBusyBlock::query()->where('user_id', $other->id)->count())->toBe(1);
+    expect(SyncCursor::query()->where('user_id', $other->id)->count())->toBe(1);
+
+    withToken($token)->getJson('/api/v1/me/busy-blocks')
+        ->assertExactJson(['data' => ['source' => 'device', 'window_start' => null, 'window_end' => null, 'synced_at' => null, 'blocks' => []]]);
+});
+
+it('withdraws idempotently, including before any sync', function (): void {
+    $user = User::factory()->hasProfile()->create();
+    $token = $user->createToken('t')->plainTextToken;
+
+    withToken($token)->deleteJson('/api/v1/me/busy-blocks')->assertNoContent();
+    withToken($token)->deleteJson('/api/v1/me/busy-blocks')->assertNoContent();
+});
+
+it('refuses an unauthenticated withdrawal', function (): void {
+    deleteJson('/api/v1/me/busy-blocks')->assertUnauthorized();
+});
+
+it('charges a withdrawal to the same hourly budget as a sync', function (): void {
+    $user = User::factory()->hasProfile()->create();
+    $token = $user->createToken('t')->plainTextToken;
+
+    for ($i = 0; $i < 59; $i++) {
+        withToken($token)->putJson('/api/v1/me/busy-blocks', busyPayload([]))->assertOk();
+    }
+
+    withToken($token)->deleteJson('/api/v1/me/busy-blocks')->assertNoContent();
+    withToken($token)->deleteJson('/api/v1/me/busy-blocks')->assertTooManyRequests();
+    withToken($token)->putJson('/api/v1/me/busy-blocks', busyPayload([]))->assertTooManyRequests();
 });
