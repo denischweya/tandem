@@ -35,4 +35,47 @@ return [
         ],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Sign in with Google / Apple (ADR 0008)
+    |--------------------------------------------------------------------------
+    |
+    | `client_ids` is every OAuth client whose ID tokens this API accepts as the
+    | `aud` claim. An empty list disables the provider: POST /auth/oauth/{provider}
+    | then answers 503, and clients hide the button when their own ID is missing.
+    |
+    | Google: the iOS client ID, the Android client ID and the web client ID. A
+    | native Android sign-in mints tokens whose `aud` is the WEB client ID, so the
+    | web ID is needed even with no web sign-in.
+    |
+    | Apple: the app's bundle ID (native sign-in) and, for web sign-in, the
+    | Services ID. Apple tokens carry the SHA-256 of the client's nonce.
+    |
+    */
+
+    'oauth' => [
+        'google' => [
+            'client_ids' => array_values(array_filter([
+                env('GOOGLE_OAUTH_IOS_CLIENT_ID'),
+                env('GOOGLE_OAUTH_ANDROID_CLIENT_ID'),
+                env('GOOGLE_OAUTH_WEB_CLIENT_ID'),
+            ])),
+            'issuers' => ['https://accounts.google.com', 'accounts.google.com'],
+            'jwks_uri' => env('GOOGLE_OAUTH_JWKS_URI', 'https://www.googleapis.com/oauth2/v3/certs'),
+            'nonce_required' => false,
+            'nonce_hashed' => false,
+        ],
+
+        'apple' => [
+            'client_ids' => array_values(array_filter([
+                env('APPLE_OAUTH_BUNDLE_ID'),
+                env('APPLE_OAUTH_SERVICES_ID'),
+            ])),
+            'issuers' => ['https://appleid.apple.com'],
+            'jwks_uri' => env('APPLE_OAUTH_JWKS_URI', 'https://appleid.apple.com/auth/keys'),
+            'nonce_required' => true,
+            'nonce_hashed' => true,
+        ],
+    ],
+
 ];
