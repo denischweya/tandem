@@ -3,6 +3,9 @@
 use App\Application\Auth\InvalidCredentials;
 use App\Application\Auth\InvalidPasswordResetToken;
 use App\Application\Auth\InvalidRefreshToken;
+use App\Application\Groups\GroupLimitReached;
+use App\Application\Groups\GroupMemberNotFound;
+use App\Application\Groups\GroupNotFound;
 use App\Application\Plans\ActorEmailNotVerified;
 use App\Application\Plans\InviteNotUsable;
 use App\Application\Plans\NotMessageAuthor;
@@ -116,6 +119,11 @@ return Application::configure(basePath: dirname(__DIR__))
             // A malformed, unknown, other-Plan or superseded {suggestion} - a client acting on a
             // stale suggestion list, same argument as PlanMessageNotFound above.
             AvailabilitySuggestionNotFound::class,
+            // People and groups: a Group id that is not the caller's, a member who is not in the
+            // Group, and an owner at the Group cap. All expected control flow at a rate that scales with traffic.
+            GroupNotFound::class,
+            GroupMemberNotFound::class,
+            GroupLimitReached::class,
         ]);
 
         $exceptions->render(fn (InvalidCredentials $e) => new JsonResponse(
@@ -264,5 +272,22 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(fn (NotMessageAuthor $e) => new JsonResponse(
             ['message' => 'You can only edit or delete your own messages.'],
             403,
+        ));
+
+        // One body for a malformed {group}, an unknown one, and one owned by someone else - see
+        // GroupNotFound. Encoded compactly like every closure above.
+        $exceptions->render(fn (GroupNotFound $e) => new JsonResponse(
+            ['message' => 'Group not found.'],
+            404,
+        ));
+
+        $exceptions->render(fn (GroupMemberNotFound $e) => new JsonResponse(
+            ['message' => 'That person is not in this group.'],
+            404,
+        ));
+
+        $exceptions->render(fn (GroupLimitReached $e) => new JsonResponse(
+            ['message' => 'You already have the maximum number of groups. Delete one to create another.'],
+            409,
         ));
     })->create();

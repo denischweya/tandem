@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Application\Groups\GroupRepository;
 use App\Application\People\PeopleRepository;
 use App\Application\Plans\InviteRepository;
 use App\Application\Plans\PlanActivityRepository;
@@ -22,6 +23,7 @@ use App\Infrastructure\Notifications\Mail\VerifyEmailMail;
 use App\Infrastructure\OpenApi\PasswordRuleTransformer;
 use App\Infrastructure\Outbox\OutboxHandlers;
 use App\Infrastructure\Persistence\Eloquent\EloquentBusyBlockRepository;
+use App\Infrastructure\Persistence\Eloquent\EloquentGroupRepository;
 use App\Infrastructure\Persistence\Eloquent\EloquentInviteRepository;
 use App\Infrastructure\Persistence\Eloquent\EloquentPeopleRepository;
 use App\Infrastructure\Persistence\Eloquent\EloquentPlanActivityRepository;
@@ -58,6 +60,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(BusyBlockRepository::class, EloquentBusyBlockRepository::class);
         $this->app->bind(SchedulingRepository::class, EloquentSchedulingRepository::class);
         $this->app->bind(PeopleRepository::class, EloquentPeopleRepository::class);
+        $this->app->bind(GroupRepository::class, EloquentGroupRepository::class);
         $this->app->singleton(OutboxHandlers::class);
 
         // Scramble documents the string rule `min:12` but ships nothing that understands
@@ -232,6 +235,13 @@ class AppServiceProvider extends ServiceProvider
         // availability-search: the one CPU-bound endpoint in the API (up to 31 dates x 96 slots x
         // every member), and each run replaces the suggestion list every member sees.
         RateLimiter::for('availability-search', fn (Request $request) => Limit::perHour(30)->by($request->user()?->getAuthIdentifier() ?? 'unknown'));
+        // People and groups (backend/docs/people-groups-api.md): 60 per hour per user, on the two
+        // Group writes that insert rows - POST /groups and POST /groups/{group}/members. Keyed
+        // like chat-send, by the authenticated user with a literal fallback. Renames, deletes
+        // and member removals are not limited: they shrink or relabel what the owner already
+        // has. Adding people to a Plan reuses plan-invites below, because it IS issuing
+        // invitations and shares that budget with the link and email channels.
+        RateLimiter::for('groups-write', fn (Request $request) => Limit::perHour(60)->by($request->user()?->getAuthIdentifier() ?? 'unknown'));
 
         RateLimiter::for('plan-invites', function (Request $request): array {
             $plan = $request->route('plan');
