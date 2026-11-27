@@ -52,6 +52,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/busy-blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["me.busy-blocks.show"];
+        put: operations["me.busy-blocks.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{plan}/event": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["plans.event.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{plan}/suggestions/{suggestion}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["plans.suggestions.confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/plans": {
         parameters: {
             query?: never;
@@ -142,6 +190,22 @@ export interface paths {
         get: operations["plans.messages.index"];
         put?: never;
         post: operations["plans.messages.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{plan}/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["plans.suggestions.index"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -324,6 +388,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/plans/{plan}/suggestions/{suggestion}/response": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["plans.suggestions.response.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/plans/{plan}/invites/{invite}": {
         parameters: {
             query?: never;
@@ -335,6 +415,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["plans.invites.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{plan}/availability-searches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["plans.availability-searches.store"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -369,10 +465,75 @@ export interface components {
             /** @enum {string} */
             reaction: "👍" | "❤️" | "😂" | "🎉" | "❓";
         };
+        /** AvailabilitySearchResource */
+        AvailabilitySearchResource: {
+            id: string;
+            plan_id: string;
+            duration_minutes: number;
+            timezone: string;
+            dates: string[];
+            time_windows: {
+                start: string;
+                end: string;
+            }[];
+            member_count: number;
+            members_with_data: number;
+            /** Format: date-time */
+            created_at: string;
+            suggestions: components["schemas"]["AvailabilitySuggestionResource"][];
+        };
+        /** AvailabilitySuggestionResource */
+        AvailabilitySuggestionResource: {
+            id: string;
+            search_id: string;
+            rank: number;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            score: number;
+            member_count: number;
+            free_count: number;
+            maybe_count: number;
+            busy_count: number;
+            unknown_count: number;
+            responses: {
+                available: number;
+                maybe: number;
+                unavailable: number;
+            };
+            viewer_response: string | null;
+            is_confirmed: boolean;
+        };
+        /** BusyBlockResource */
+        BusyBlockResource: {
+            id: string;
+            source: string;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            tentative: boolean;
+        };
+        /** BusyScheduleResource */
+        BusyScheduleResource: {
+            source: string;
+            /** Format: date-time */
+            window_start: string | null;
+            /** Format: date-time */
+            window_end: string | null;
+            /** Format: date-time */
+            synced_at: string | null;
+            blocks: components["schemas"]["BusyBlockResource"][];
+        };
         /** ChangeMemberRoleRequest */
         ChangeMemberRoleRequest: {
             /** @enum {string} */
             role: "owner" | "admin" | "member";
+        };
+        /** ConfirmSuggestionRequest */
+        ConfirmSuggestionRequest: {
+            location?: string | null;
         };
         /** CreatePlanRequest */
         CreatePlanRequest: {
@@ -430,6 +591,18 @@ export interface components {
             };
             /** Format: date-time */
             created_at: string;
+        };
+        /** PlanEventResource */
+        PlanEventResource: {
+            id: string;
+            title: string;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            timezone: string;
+            location: string | null;
+            suggestion_id: string | null;
         };
         /** PlanInviteCreatedResource */
         PlanInviteCreatedResource: {
@@ -505,6 +678,7 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             updated_at: string;
+            event: components["schemas"]["PlanEventResource"] | null;
         };
         /** RefreshTokenRequest */
         RefreshTokenRequest: {
@@ -527,6 +701,27 @@ export interface components {
             email: string;
             password: string;
         };
+        /** RespondToSuggestionRequest */
+        RespondToSuggestionRequest: {
+            /** @enum {string} */
+            response: "available" | "maybe" | "unavailable";
+        };
+        /** SearchAvailabilityRequest */
+        SearchAvailabilityRequest: {
+            duration_minutes: number;
+            timezone?: string;
+            dates?: string[];
+            /** Format: date */
+            date_from?: string;
+            /** Format: date */
+            date_to?: string;
+            parts_of_day?: ("morning" | "afternoon" | "evening" | "all_day")[];
+            time_windows?: {
+                start: string;
+                end: string;
+            }[];
+            limit?: number;
+        };
         /** SendMessageRequest */
         SendMessageRequest: {
             body: string;
@@ -540,6 +735,16 @@ export interface components {
             /** Format: date-time */
             refresh_token_expires_at: string;
             user: components["schemas"]["UserResource"];
+        };
+        /** SyncBusyBlocksRequest */
+        SyncBusyBlocksRequest: {
+            window_start: string;
+            window_end: string;
+            blocks: {
+                start: string;
+                end: string;
+                tentative?: boolean;
+            }[];
         };
         /** UpdatePlanRequest */
         UpdatePlanRequest: {
@@ -769,6 +974,186 @@ export interface operations {
                     };
                 };
             };
+        };
+    };
+    "me.busy-blocks.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `BusyScheduleResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["BusyScheduleResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "me.busy-blocks.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncBusyBlocksRequest"];
+            };
+        };
+        responses: {
+            /** @description `BusyScheduleResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["BusyScheduleResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many busy-block syncs from this account: 60 per hour. Carries Retry-After. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "plans.event.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Only the Plan's owner or an admin can cancel the confirmed time, or your email address is not verified. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            /** @description No Plan with this id is visible to the signed-in user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            /** @description The Plan has been archived. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "plans.suggestions.confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan: string;
+                suggestion: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ConfirmSuggestionRequest"];
+            };
+        };
+        responses: {
+            /** @description `PlanResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PlanResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Only the Plan's owner or an admin can confirm a time, or your email address is not verified. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            /** @description No Plan with this id is visible to the signed-in user, or the suggestion is not one of the Plan's current suggestions. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            /** @description The Plan has been archived. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
         };
     };
     "plans.index": {
@@ -1351,6 +1736,42 @@ export interface operations {
             };
         };
     };
+    "plans.suggestions.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `AvailabilitySuggestionResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AvailabilitySuggestionResource"][];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No Plan with this id is visible to the signed-in user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
     "auth.login": {
         parameters: {
             query?: never;
@@ -1889,6 +2310,70 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "plans.suggestions.response.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan: string;
+                suggestion: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RespondToSuggestionRequest"];
+            };
+        };
+        responses: {
+            /** @description `AvailabilitySuggestionResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AvailabilitySuggestionResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Your email address is not verified. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            /** @description No Plan with this id is visible to the signed-in user, or the suggestion is not one of the Plan's current suggestions. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            /** @description The Plan has been archived. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "plans.invites.destroy": {
         parameters: {
             query?: never;
@@ -1933,6 +2418,80 @@ export interface operations {
             };
             /** @description The Plan has been archived, so it can no longer be written to. Reading its invites still works. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "plans.availability-searches.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchAvailabilityRequest"];
+            };
+        };
+        responses: {
+            /** @description `AvailabilitySearchResource` */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AvailabilitySearchResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Only the Plan's owner or an admin can search for times, or your email address is not verified. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            /** @description No Plan with this id is visible to the signed-in user. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            /** @description The Plan has been archived. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many availability searches from this account: 30 per hour. Carries Retry-After. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
