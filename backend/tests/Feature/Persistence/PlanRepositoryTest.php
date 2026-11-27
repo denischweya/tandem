@@ -339,9 +339,11 @@ it('never puts a Plan with a NULL updated_at on the first page only', function (
     expect($page1->nextCursor)->toBeNull();
 });
 
-it('reads a page of Plans in exactly one query', function (): void {
+it('reads a page of Plans in exactly two queries, whatever the page size', function (): void {
     // §6.1: member_count "is computed with a withCount aggregate, never by loading members - an
-    // N+1 over members is the obvious trap on GET /plans". Three Plans, one statement.
+    // N+1 over members is the obvious trap on GET /plans". Three Plans, one statement for the
+    // Plans and their counts, plus one batched eager load of their confirmed events (the
+    // scheduling sub-project's `event` field) - two, never one per Plan.
     $actor = User::factory()->hasProfile()->create();
 
     foreach (range(1, 3) as $index) {
@@ -357,7 +359,8 @@ it('reads a page of Plans in exactly one query', function (): void {
     $page = app(PlanRepository::class)->listForActor($actor->id, PlanStatus::Active, new PageQuery(25, null));
 
     expect($page->items)->toHaveCount(3);
-    expect($queries)->toHaveCount(1);
+    expect($queries)->toHaveCount(2);
+    expect($queries[1])->toContain('plan_events');
 });
 
 it('caps the page size at PageQuery::MAX_LIMIT', function (): void {

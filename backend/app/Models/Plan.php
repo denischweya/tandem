@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Domain\Scheduling\EventStatus;
 use Database\Factories\PlanFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -11,6 +12,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -85,6 +87,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read Collection<int, PlanMember> $members
+ * @property-read PlanEvent|null $confirmedEvent
  */
 final class Plan extends Model
 {
@@ -108,6 +111,17 @@ final class Plan extends Model
     public function members(): HasMany
     {
         return $this->hasMany(PlanMember::class);
+    }
+
+    /**
+     * The Plan's one confirmed event, if any. plan_events carries a partial unique index on
+     * plan_id WHERE status = 'confirmed', so this relation can never be ambiguous.
+     *
+     * @return HasOne<PlanEvent, $this>
+     */
+    public function confirmedEvent(): HasOne
+    {
+        return $this->hasOne(PlanEvent::class)->where('status', EventStatus::Confirmed->value);
     }
 
     /** @return BelongsTo<User, $this> */

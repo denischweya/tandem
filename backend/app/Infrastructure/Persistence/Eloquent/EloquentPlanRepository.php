@@ -185,6 +185,7 @@ final readonly class EloquentPlanRepository implements PlanRepository
     private function withViewer(string $actorId): Builder
     {
         return Plan::query()
+            ->with('confirmedEvent')
             ->select('plans.*')
             ->addSelect([
                 'viewer_role' => PlanMember::query()

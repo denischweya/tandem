@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Application\Plans;
 
+use App\Application\Scheduling\PlanEventSummary;
 use App\Domain\Plans\MemberRole;
 use App\Domain\Plans\PlanStatus;
 use App\Domain\Plans\Visibility;
+use App\Models\Plan;
 use Illuminate\Support\Carbon;
 
 /**
@@ -31,6 +33,7 @@ final readonly class PlanSummary
         public ?Carbon $archivedAt,
         public Carbon $createdAt,
         public Carbon $updatedAt,
+        public ?PlanEventSummary $event = null,
     ) {}
 
     /**
@@ -55,6 +58,26 @@ final readonly class PlanSummary
             archivedAt: $plan->archived_at,
             createdAt: $plan->created_at,
             updatedAt: $plan->updated_at,
+            event: self::eventOf($plan),
+        );
+    }
+
+    /**
+     * The Plan's confirmed event. findVisibleTo() and listForActor() eager-load the relation, so
+     * this is no extra query on either path.
+     */
+    private static function eventOf(Plan $plan): ?PlanEventSummary
+    {
+        $event = $plan->confirmedEvent;
+
+        return $event === null ? null : new PlanEventSummary(
+            id: $event->id,
+            title: $event->title,
+            startsAt: $event->starts_at->toImmutable(),
+            endsAt: $event->ends_at->toImmutable(),
+            timezone: $event->timezone,
+            location: $event->location,
+            suggestionId: $event->suggestion_id,
         );
     }
 }
