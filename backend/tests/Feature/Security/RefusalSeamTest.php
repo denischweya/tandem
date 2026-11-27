@@ -5,6 +5,12 @@ declare(strict_types=1);
 use App\Application\Auth\InvalidCredentials;
 use App\Application\Auth\InvalidPasswordResetToken;
 use App\Application\Auth\InvalidRefreshToken;
+use App\Application\Auth\LastSignInMethod;
+use App\Application\Auth\OAuthAccountUnavailable;
+use App\Application\Auth\OAuthEmailMissing;
+use App\Application\Auth\OAuthEmailNotVerified;
+use App\Application\Auth\OAuthIdentityNotLinked;
+use App\Application\Auth\UnknownOAuthProvider;
 use App\Application\Groups\GroupLimitReached;
 use App\Application\Groups\GroupMemberNotFound;
 use App\Application\Groups\GroupNotFound;
@@ -80,8 +86,8 @@ use Illuminate\Http\Request;
  * Every application exception, with the status and the exact bytes bootstrap/app.php must
  * answer for it.
  *
- * Fourteen rows: Wave 1a's three, this section's own eight, OwnerInviteNotAcceptable, and the
- * chat feature's own PlanMessageNotFound and NotMessageAuthor - see this file's docblock for
+ * Twenty rows: Wave 1a's three, this section's own eight, OwnerInviteNotAcceptable, the
+ * chat feature's own PlanMessageNotFound and NotMessageAuthor, and ADR 0008's six OAuth refusals - see this file's docblock for
  * why rows exist here that the section originally drafting this file did not expect.
  * "Exactly one body per exception" is a property of the whole seam regardless of which task's
  * work produced each row: a closure mistyped `fn (InvalidRefreshToken $e)` would be shadowed by
@@ -136,6 +142,18 @@ function refusalBodyTable(): array
         GroupMemberNotFound::class => [404, '{"message":"That person is not in this group."}'],
         GroupLimitReached::class => [409, '{"message":"You already have the maximum number of groups. Delete one to create another."}'],
         InvitationNotFound::class => [404, '{"message":"That invitation is no longer available."}'],
+        // ADR 0008's OAuth refusals. Each body carries a machine-readable `code` beside the
+        // message (except the two 404s, which have nothing for a client to branch on), and every
+        // one is silenced: expected control flow on a public auth surface, InvalidCredentials'
+        // argument. The token-level refusal (InvalidIdToken) and the 503
+        // (OAuthProviderUnavailable) live in App\Infrastructure\Auth\OAuth, outside this
+        // directory walk, and are asserted byte-for-byte by OAuthSignInTest instead.
+        OAuthEmailNotVerified::class => [409, '{"message":"An account already uses this email address. Sign in with your password, then link this provider from your settings.","code":"oauth_email_unverified"}'],
+        OAuthAccountUnavailable::class => [409, '{"message":"This email address belongs to an account that cannot be signed in to right now.","code":"oauth_account_unavailable"}'],
+        OAuthEmailMissing::class => [422, '{"message":"The provider did not share an email address, so no account could be found or created.","code":"oauth_email_missing"}'],
+        LastSignInMethod::class => [409, '{"message":"This is the only way to sign in to your account. Set a password or link another account first.","code":"oauth_last_sign_in_method"}'],
+        OAuthIdentityNotLinked::class => [404, '{"message":"That account is not linked."}'],
+        UnknownOAuthProvider::class => [404, '{"message":"This sign-in provider is not supported."}'],
     ];
 }
 
@@ -401,8 +419,8 @@ it('renders exactly one compact body for every application exception', function 
     // and because it names the arithmetic: Wave 1a's 3, plus this section's own 8, plus the
     // AcceptInvite lock-race fix's 1, plus the chat feature's own 2 (PlanMessageNotFound,
     // NotMessageAuthor), plus scheduling's 1 (AvailabilitySuggestionNotFound), plus the
-    // people-and-groups wave's 4.
-    expect($checked)->toBe(19);
+    // people-and-groups wave's 4, plus OAuth's 6.
+    expect($checked)->toBe(25);
 });
 
 it('registers exactly one render closure for every application exception', function (): void {
@@ -421,7 +439,7 @@ it('registers exactly one render closure for every application exception', funct
         $checked++;
     }
 
-    expect($checked)->toBe(19);
+    expect($checked)->toBe(25);
 });
 
 it('covers every application exception class on disk', function (): void {
@@ -446,7 +464,7 @@ it('covers every application exception class on disk', function (): void {
     // no longer exists fails. The two sides cannot be emptied together, because $tabulated is
     // a literal in this file and $onDisk is read off the filesystem.
     expect($onDisk)->toBe($tabulated);
-    expect($onDisk)->toHaveCount(19);
+    expect($onDisk)->toHaveCount(25);
 });
 
 it('reports none of the refusals marked silent in bootstrap/app.php, reports the ones that are not, and still reports a genuine error', function (): void {
@@ -472,7 +490,7 @@ it('reports none of the refusals marked silent in bootstrap/app.php, reports the
         $checked++;
     }
 
-    expect($checked)->toBe(17);
+    expect($checked)->toBe(23);
     expect(capturedLogRecords($logs))->toBe([]);
 
     // Exactly two application exceptions are deliberately reportable, in refusalBodyTable()'s

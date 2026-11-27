@@ -6,6 +6,7 @@ use App\Application\Plans\PageQuery;
 use App\Domain\Plans\PlanStatus;
 use App\Http\Requests\Api\V1\Auth\ForgotPasswordRequest;
 use App\Http\Requests\Api\V1\Auth\LoginRequest;
+use App\Http\Requests\Api\V1\Auth\OAuthSignInRequest;
 use App\Http\Requests\Api\V1\Auth\RefreshTokenRequest;
 use App\Http\Requests\Api\V1\Auth\RegisterRequest;
 use App\Http\Requests\Api\V1\Auth\ResetPasswordRequest;
@@ -278,6 +279,30 @@ it('declares every error status the application itself raises', function (): voi
         // ResendVerificationEmailTest: "limits resends to one per minute per user, with
         // Retry-After" and "limits resends to six per hour per user"
         ['post', '/auth/email/verification-notification', '429'],
+        // OAuthSignInTest: "refuses a token that fails any single verification check", and
+        // "refuses a linked identity whose account is suspended, with login's own refusal"
+        ['post', '/auth/oauth/{provider}', '401'],
+        // OAuthSignInTest: "answers 404 for a provider that is not apple or google"
+        ['post', '/auth/oauth/{provider}', '404'],
+        // OAuthSignInTest: "refuses to link when Google does not verify an email that an account
+        // already uses", and "refuses an address owned by an account deleted inside its grace
+        // window" - one status, two codes, a test each
+        ['post', '/auth/oauth/{provider}', '409'],
+        // OAuthSignInTest: "refuses a first Apple sign-in whose token has no email", and
+        // "validates the request body". AUTHORED rather than inferred, unlike every other
+        // FormRequest's 422, because the oauth_email_missing body is raised by a render()
+        // closure Scramble cannot see.
+        ['post', '/auth/oauth/{provider}', '422'],
+        // OAuthSignInTest: "throttles refused sign-ins per IP: ten per fifteen minutes, counting
+        // only refusals"
+        ['post', '/auth/oauth/{provider}', '429'],
+        // OAuthSignInTest: "answers 503 for a provider with no client IDs configured", and
+        // "answers 503 when the provider's keys cannot be fetched"
+        ['post', '/auth/oauth/{provider}', '503'],
+        // OAuthIdentitiesTest: "answers 404 for a provider that is not linked, or not a provider"
+        ['delete', '/me/identities/{provider}', '404'],
+        // OAuthIdentitiesTest: "refuses to unlink an OAuth-only account's only identity"
+        ['delete', '/me/identities/{provider}', '409'],
         // GetPlanTest: "answers one byte-identical 404 for a non-member, an unknown Plan and a
         // malformed id"
         ['get', '/plans/{plan}', '404'],
@@ -721,8 +746,9 @@ it('wraps every success response in the data envelope', function (): void {
     // Scheduling adds six enveloped (two busy-block reads/writes, search, suggestions,
     // response, confirm) and one bodyless (cancel the event); people and groups add ten
     // enveloped and four bodyless. The verification-email resend adds two bodyless (its 202
-    // and its 204).
-    expect([$enveloped, $bodyless])->toBe([37, 17]);
+    // and its 204). OAuth (ADR 0008) adds two enveloped (sign-in, list identities) and one
+    // bodyless (unlink).
+    expect([$enveloped, $bodyless])->toBe([39, 18]);
 });
 
 it('publishes both session expiries as date-time, not as a bare string', function (): void {
@@ -831,6 +857,8 @@ it('publishes required-versus-optional exactly as the rules state it', function 
         'UpdateGroupRequest' => UpdateGroupRequest::class,
         'AddGroupMembersRequest' => AddGroupMembersRequest::class,
         'AddPlanMembersRequest' => AddPlanMembersRequest::class,
+        // POST /auth/oauth/{provider} (ADR 0008). A body schema, no @query keys.
+        'OAuthSignInRequest' => OAuthSignInRequest::class,
     ];
 
     expect(array_keys($classes))->toEqualCanonicalizing(
@@ -1067,6 +1095,9 @@ it('publishes the IANA note on registration timezone, and no other prose anywher
         // position, for the same reason - IanaTimeZone declines to enumerate the ~400 values,
         // so a client cannot deduce the field's shape from the schema.
         'components.schemas.CreatePlanRequest.properties.timezone.description',
+        // Deliberate, client-facing: the IANA sentence again, plus when the field is used -
+        // only if the sign-in creates the account.
+        'components.schemas.OAuthSignInRequest.properties.timezone.description',
     ], 'Published prose must be deliberate. Anything new here is either a client-facing '
         .'description that belongs in this list, or internal reasoning that leaked through one '
         .'of spec §5.2\'s harvest positions.');
@@ -1245,6 +1276,22 @@ it('publishes the IANA note on registration timezone, and no other prose anywher
         'paths./me.delete.responses.204.description',
         'paths./auth/refresh.post.responses.200.description',
         'paths./auth/refresh.post.responses.401.description',
+        // ADR 0008's OAuth sign-in and linked-identity routes: one inferred 2xx each (200, 200,
+        // 204) and one per authored #[Response] - seven at POST /auth/oauth/{provider}, two at
+        // DELETE /me/identities/{provider}. Plus OAuthSignInRequest's deliberate timezone
+        // sentence, which $prose above allows by name.
+        'components.schemas.OAuthSignInRequest.properties.timezone.description',
+        'paths./auth/oauth/{provider}.post.responses.200.description',
+        'paths./auth/oauth/{provider}.post.responses.401.description',
+        'paths./auth/oauth/{provider}.post.responses.404.description',
+        'paths./auth/oauth/{provider}.post.responses.409.description',
+        'paths./auth/oauth/{provider}.post.responses.422.description',
+        'paths./auth/oauth/{provider}.post.responses.429.description',
+        'paths./auth/oauth/{provider}.post.responses.503.description',
+        'paths./me/identities.get.responses.200.description',
+        'paths./me/identities/{provider}.delete.responses.204.description',
+        'paths./me/identities/{provider}.delete.responses.404.description',
+        'paths./me/identities/{provider}.delete.responses.409.description',
         'paths./auth/register.post.responses.201.description',
         'paths./auth/register.post.responses.429.description',
         'paths./auth/reset-password.post.responses.204.description',

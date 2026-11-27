@@ -133,6 +133,16 @@ it('accounts for every api/v1 route as Wave 1a, a Plan route, or a named exempti
         'post /auth/email/verification-notification',
     ];
 
+    // ADR 0008's OAuth routes. Sign-in is a Wave 1a-shaped auth route reached before there is
+    // any account; the two identity routes act only on the caller's own oauth_identities rows,
+    // scoped by user_id in the use case, so there is no Plan and no other member to refuse.
+    // Covered by tests/Feature/Auth/OAuthSignInTest.php and tests/Feature/Me/OAuthIdentitiesTest.php.
+    $oauth = [
+        'post /auth/oauth/{provider}',
+        'get /me/identities',
+        'delete /me/identities/{provider}',
+    ];
+
     // The blind spot this closes: planRouteTable() only sees routes under /plans, so a route
     // registered anywhere else under api/v1 would escape every suite built on it silently. Here
     // it cannot - it has to be a Wave 1a row, a Plan row, or an exemption with a reason written
@@ -140,7 +150,7 @@ it('accounts for every api/v1 route as Wave 1a, a Plan route, or a named exempti
     $all = array_map(fn (array $row): string => $row[0].' '.$row[1], documentedRoutes());
     sort($all);
 
-    $accounted = [...$waveOne, ...$exempt, ...planRouteKeys()];
+    $accounted = [...$waveOne, ...$exempt, ...$oauth, ...planRouteKeys()];
     sort($accounted);
 
     expect($all)->toBe($accounted);
