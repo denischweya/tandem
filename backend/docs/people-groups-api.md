@@ -37,6 +37,8 @@ invite link. All routes are under `/api/v1`, need a bearer token, and use the st
 | `POST /groups/{group}/members` | `{ user_ids: uuid[1..50] }` (idempotent) | 200 `GroupResource` | 404, 422 (not your People / 50 members max), 429 |
 | `DELETE /groups/{group}/members/{user}` | - | 204 | 404 (group, or person not in it) |
 | `POST /plans/{plan}/members` | `{ user_ids?: uuid[1..50], group_id?: uuid }` (at least one) | 200 `AddedPlanMembersResource` | 403, 404, 409, 422, 429 |
+| `GET /plans/{plan}/invitations` | `limit`, `cursor` | 200 list of `PendingInvitationResource`, newest first | 403, 404, 422 |
+| `DELETE /plans/{plan}/invitations/{invitee}` | - | 204 | 403, 404, 409 |
 | `GET /invitations` | `limit`, `cursor` | 200 list of `PlanInvitationResource`, newest first | 422 |
 | `POST /invitations/{plan}/accept` | - | 200 `PlanResource` (now an active member) | 404 |
 | `POST /invitations/{plan}/decline` | - | 204 | 404 |
@@ -49,6 +51,7 @@ GroupResource             { id, name, member_count: int, members: GroupMemberRes
 GroupMemberResource       { user_id, display_name, added_at: date-time }
 AddedPlanMembersResource  { invited: { user_id, display_name }[], unchanged_user_ids: uuid[] }
 PlanInvitationResource    { plan_id, plan_title, owner_display_name, member_count: int, invited_at: date-time }
+PendingInvitationResource { user_id, display_name, invited_at: date-time }
 ```
 
 `user_ids` are lowercased and de-duplicated server-side. Group members whose account was since
@@ -66,6 +69,23 @@ deleted or suspended are hidden from `members`.
 - Each new invitation writes one `member.added` activity row (subject: the user, no metadata).
 - Throttled by the existing `plan-invites` limiter (50/day/user, 20/hour/plan), shared with link
   and email invites.
+
+### Pending invitations (organiser side)
+
+- `GET /plans/{plan}/invitations` lists everyone with a pending direct invitation to the Plan:
+  `user_id`, `display_name` (never an email) and `invited_at`. Soft-deleted accounts are left out.
+- `DELETE /plans/{plan}/invitations/{invitee}` withdraws one: `invited` -> `removed` (role
+  `member`), and writes an `invitation.cancelled` activity (actor = organiser, subject = the
+  invitee, no metadata). The person can be asked again later.
+- Both: owner or admin only (`Capability::InviteMembers`, so an admin may cancel an invitation the
+  owner sent), `verified` required, not throttled - the same gates as `GET/DELETE
+  /plans/{plan}/invites`. Order: 404 non-member (`Plan not found.`), 403 member/unverified. The
+  list is readable on an archived Plan; cancelling there is `409`.
+- Cancelling something that is not a pending invitation (never asked, already active, already
+  answered or cancelled, invited to another Plan, the owner, malformed or uppercase id) is the
+  invitee side's one body: `404 {"message":"That invitation is no longer available."}`.
+- The path parameter is published as `{invitee}`, not `{user}`, because every `{user}` route on a
+  Plan resolves an active member.
 
 ### Invitations (invitee side)
 
@@ -99,8 +119,9 @@ themselves still follow §9.3 step 2 (transfer to an admin, then a member, else 
 
 ## Activity types
 
-Two cases added to `ActivityType` (both subject `User`, metadata `{}`): `member.added` (actor =
-the organiser) and `member.declined` (actor = the invitee). Feed renderers must tolerate them
+Three cases added to `ActivityType` (all subject `User`, metadata `{}`): `member.added` (actor =
+the organiser), `member.declined` (actor = the invitee) and `invitation.cancelled` (actor = the
+organiser who withdrew it). Feed renderers must tolerate them
 (`activity_type` is published as a plain string).
 
 ## Not done / open questions
@@ -110,5 +131,3 @@ the organiser) and `member.declined` (actor = the invitee). Feed renderers must 
   show the owner's private Group name to every member, so that needs a product decision.
 - No push/email notification is sent for a direct invitation; the invitee finds it through
   `GET /invitations`.
-- Organisers cannot yet list or cancel pending direct invitations (they appear in neither
-  `GET /plans/{plan}/members` nor `GET /plans/{plan}/invites`).
