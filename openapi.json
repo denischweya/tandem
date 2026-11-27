@@ -3534,6 +3534,45 @@
                 }
             }
         },
+        "/auth/email/verification-notification": {
+            "post": {
+                "operationId": "auth.verification-notification",
+                "description": "Queues a new verification email for the signed-in user and answers 202. If the address is already verified, nothing is sent and the answer is 204. Earlier links stay valid until they expire: a new link does not invalidate an old one. Limited to 1 request per minute and 6 per hour per user; a 429 carries Retry-After.",
+                "summary": "Resend the email verification link",
+                "tags": [
+                    "ResendVerificationEmail"
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "202": {
+                        "description": ""
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "429": {
+                        "description": "Too many resend requests: 1 per minute and 6 per hour per user. Carries Retry-After.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/auth/reset-password": {
             "post": {
                 "operationId": "auth.reset-password",
