@@ -17,8 +17,8 @@ use Illuminate\Support\Carbon;
  * A named, reusable set of people a user plans with (ADR 0007). Private to its owner: only the
  * owner can list, read or change it, and its members are never told they are in it (see
  * backend/docs/people-groups-api.md). groups.owner_id is NOT NULL with RESTRICT, so Postgres
- * refuses to hard-delete a user who still owns a Group, which is why §9.3 has a
- * Group-ownership-transfer branch in DeleteAccount.
+ * refuses to hard-delete a user who still owns a Group, which is why DeleteAccount deletes
+ * every Group a departing user owns (never transfers it - that would disclose a private Group).
  *
  * @property string $id
  * @property string $owner_id

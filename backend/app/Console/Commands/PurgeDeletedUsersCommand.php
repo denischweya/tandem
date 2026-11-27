@@ -18,8 +18,8 @@ use Throwable;
  *
  * This command deliberately does not touch `groups.owner_id`. That column is also NOT NULL
  * with RESTRICT, but every soft-deleted user that can ever reach this job got here through
- * App\Application\Users\DeleteAccount, whose step 3 already transferred or deleted every
- * Group they owned before step 5 soft-deleted them - see resolveGroupOwnership() there. If
+ * App\Application\Users\DeleteAccount, whose step 3 already deleted every Group they
+ * owned before step 5 soft-deleted them - see deleteOwnedGroups() there. If
  * that invariant is ever broken (a future bug, or a Group endpoint shipped without updating
  * DeleteAccount - see the warning in 2026_10_06_000200_create_plan_tables.php), the
  * forceDelete() below throws, and the per-user catch in the loop below records it as a
@@ -83,7 +83,7 @@ final class PurgeDeletedUsersCommand extends Command
                     // is a broken invariant (step 2 transfers ownership of any Plan with a
                     // remaining active member), and RESTRICT on plans.owner_id turns it into
                     // a per-user failure this run records and exits non-zero for - exactly
-                    // what resolveGroupOwnership()'s equivalent gap already gets, as the
+                    // what deleteOwnedGroups()'s equivalent gap already gets, as the
                     // class docblock describes. Silently destroying the Plan instead was the
                     // only place in this method that chose differently.
                     //

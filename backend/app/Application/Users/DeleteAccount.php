@@ -84,7 +84,8 @@ final readonly class DeleteAccount
             // by PurgeDeletedUsersCommand - which is precisely the window §9.3 exists to close.
             PlanMessage::query()->where('user_id', $user->id)->update(['user_id' => null]);
 
-            // Steps 3 and 2, in that order, and the order between THESE TWO IS IMMATERIAL -
+            // Steps 3 (Groups, deleted rather than transferred - see deleteOwnedGroups()) and 2,
+            // in that order, and the order between THESE TWO IS IMMATERIAL -
             // recorded because an earlier version of this comment claimed otherwise and would
             // have had someone preserve a dependency that does not exist. Deleting a Group
             // does set plans.group_id to NULL (SET NULL in the migration), but
@@ -97,7 +98,7 @@ final readonly class DeleteAccount
             // groups.owner_id are NOT NULL with RESTRICT, and step 5's soft delete is what
             // keeps that RESTRICT from ever being asked here - the day-30 hard delete is
             // where it finally is.
-            $this->resolveGroupOwnership($user);
+            $this->deleteOwnedGroups($user);
             $this->resolvePlanOwnership($user, $now);
 
             // The role is demoted along with the status, in the one update that was already
@@ -194,40 +195,28 @@ final readonly class DeleteAccount
     }
 
     /**
-     * No $now parameter, deliberately: this branch writes no timestamp of its own. The only
-     * date it touches is group_members.created_at, which it reads to order candidates, and
-     * the updated_at on a transferred Group, which Eloquent fills in the same way it does for
-     * every other model in this application. A $now threaded through here and never used
-     * would be the kind of dead weight that makes a reader doubt the rest of the method.
+     * Step 3, superseding spec §9.3's "transfer to the longest-standing member" for Groups
+     * (backend/docs/people-groups-api.md). A Group is private to its owner - nobody else can
+     * see that it exists, its name, or who is in it - so handing it to a member would disclose
+     * exactly that to someone the owner never shared it with. Every Group this user owns is
+     * deleted instead, whoever else is in it. Nothing anyone else can see is lost: Plans made
+     * from a Group keep their members and only lose plans.group_id (SET NULL).
+     *
+     * group_members rows are deleted explicitly rather than left to the FK's cascade, because
+     * the cascade only fires on a HARD delete of the parent and stating it here keeps the
+     * method correct if Group ever gains SoftDeletes. Then the user's own memberships in other
+     * owners' Groups go too - those Groups belong to someone else and survive.
+     *
+     * Also what keeps the day-30 purge quiet: groups.owner_id is NOT NULL with RESTRICT, and
+     * after this no Group can point at a soft-deleted user.
      */
-    private function resolveGroupOwnership(User $user): void
+    private function deleteOwnedGroups(User $user): void
     {
-        foreach (Group::query()->where('owner_id', $user->id)->get() as $group) {
-            $successor = GroupMember::query()
-                ->where('group_id', $group->id)
-                ->where('user_id', '!=', $user->id)
-                // The candidate's ACCOUNT has to be usable, not just their membership row -
-                // see successorFor() below for the full account of why, which applies here
-                // with one extra consequence: groups.owner_id has no archive branch to fall
-                // back on, so a Group left pointing at a soft-deleted user makes that user's
-                // day-30 forceDelete() hit RESTRICT every night for ever, with the purge
-                // recording a failure nothing can resolve.
-                ->whereHas('user', fn (Builder $candidate) => $candidate->whereNull('suspended_at'))
-                // created_at is "longest-standing" for a Group: group_members has no
-                // joined_at, because joining a Group is not a two-step invitation.
-                ->orderBy('created_at')
-                ->orderBy('id')
-                ->first();
+        $owned = Group::query()->where('owner_id', $user->id)->pluck('id')->all();
 
-            if ($successor === null) {
-                // Safe precisely because plans.group_id is nullable with SET NULL: every Plan
-                // that came from this Group survives with its association cleared.
-                $group->delete();
-
-                continue;
-            }
-
-            $group->forceFill(['owner_id' => $successor->user_id])->save();
+        if ($owned !== []) {
+            GroupMember::query()->whereIn('group_id', $owned)->delete();
+            Group::query()->whereIn('id', $owned)->delete();
         }
 
         GroupMember::query()->where('user_id', $user->id)->delete();

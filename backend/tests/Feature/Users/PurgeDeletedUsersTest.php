@@ -165,10 +165,9 @@ it('purges a user soft-deleted exactly GRACE_DAYS ago, not just strictly more', 
 
 it('relies on account deletion having already resolved group ownership, not on purging it', function (): void {
     $user = softDeletedDaysAgo(31);
-    // DeleteAccount::resolveGroupOwnership() (app/Application/Users/DeleteAccount.php) is the
+    // DeleteAccount::deleteOwnedGroups() (app/Application/Users/DeleteAccount.php) is the
     // only path that produces a soft-deleted user today, and it always empties groups.owner_id
-    // for the departing user before step 5 soft-deletes them - by transfer, or by deleting a
-    // sole-member Group. This seeds the state that path guarantees never occurs, to pin what
+    // for the departing user before step 5 soft-deletes them, by deleting every Group they own. This seeds the state that path guarantees never occurs, to pin what
     // this command does if that guarantee is ever broken (e.g. a future bug, or a Group
     // endpoint shipped without updating DeleteAccount - see the plan_tables migration's own
     // warning about exactly that).

@@ -190,28 +190,38 @@ it('resolves every plan it owns in one pass, not just the first', function (): v
     }
 });
 
-it('resolves every group it owns in one pass, not just the first', function (): void {
+it('deletes every group the departing user owns, whoever else is in it', function (): void {
+    // Groups are private to their owner (backend/docs/people-groups-api.md), so handing one to a
+    // member would disclose its name and membership to someone it was never shared with. This
+    // supersedes spec §9.3's transfer rule for Groups. Several owned Groups, including two with
+    // other members, so a loop that stopped after the first would leave rows behind.
     [$owner, , $access] = signIn();
-    $successor = User::factory()->hasProfile()->create();
+    $member = User::factory()->hasProfile()->create();
+    $other = User::factory()->hasProfile()->create();
 
-    $shared = Group::factory()->create(['owner_id' => $owner->id]);
-    GroupMember::factory()->create(['group_id' => $shared->id, 'user_id' => $owner->id, 'created_at' => '2026-01-01', 'updated_at' => '2026-01-01']);
-    GroupMember::factory()->create(['group_id' => $shared->id, 'user_id' => $successor->id, 'created_at' => '2026-02-01', 'updated_at' => '2026-02-01']);
-
-    // Two sole-member Groups, for the reason the Plan test above records: it makes a `break`
-    // substituted for the delete branch's `continue` fail in every possible row order.
-    foreach (['2026-01-01', '2026-01-02'] as $created) {
-        $solo = Group::factory()->create(['owner_id' => $owner->id]);
-        GroupMember::factory()->create(['group_id' => $solo->id, 'user_id' => $owner->id, 'created_at' => $created, 'updated_at' => $created]);
+    $owned = [];
+    foreach (['2026-01-01', '2026-01-02', '2026-01-03'] as $n => $created) {
+        $group = Group::factory()->create(['owner_id' => $owner->id]);
+        GroupMember::factory()->create(['group_id' => $group->id, 'user_id' => $owner->id, 'created_at' => $created, 'updated_at' => $created]);
+        if ($n > 0) {
+            GroupMember::factory()->create(['group_id' => $group->id, 'user_id' => $member->id, 'created_at' => $created, 'updated_at' => $created]);
+        }
+        $owned[] = $group->id;
     }
+
+    // Someone else's Group the departing user is in: it survives, minus their row.
+    $theirs = Group::factory()->create(['owner_id' => $other->id]);
+    GroupMember::factory()->create(['group_id' => $theirs->id, 'user_id' => $owner->id]);
+    GroupMember::factory()->create(['group_id' => $theirs->id, 'user_id' => $member->id]);
 
     withToken($access)->deleteJson('/api/v1/me')->assertNoContent();
 
-    assertDatabaseCount('groups', 1);
-    expect($shared->refresh()->owner_id)->toBe($successor->id);
-    // Only the successor's membership is left: the departing user's three rows went with them
-    // and the two deleted Groups took their own with them by cascade.
-    assertDatabaseCount('group_members', 1);
+    expect(Group::query()->whereIn('id', $owned)->exists())->toBeFalse();
+    expect(GroupMember::query()->whereIn('group_id', $owned)->exists())->toBeFalse();
+    expect(Group::query()->sole()->id)->toBe($theirs->id);
+    expect(GroupMember::query()->sole()->user_id)->toBe($member->id);
+    // Nobody was made an owner of anything.
+    expect(Group::query()->where('owner_id', $member->id)->exists())->toBeFalse();
 });
 
 it('marks the departing user as left in every plan they were a member of', function (): void {
@@ -228,37 +238,23 @@ it('marks the departing user as left in every plan they were a member of', funct
     expect($plan->refresh()->owner_id)->toBe($other->id);
 });
 
-it('transfers group ownership to the longest-standing remaining member', function (): void {
+it('deletes an owned group and leaves its plans intact with group_id cleared', function (): void {
     [$owner, , $access] = signIn();
-    $newer = User::factory()->hasProfile()->create();
-    $older = User::factory()->hasProfile()->create();
 
-    $group = Group::factory()->create(['owner_id' => $owner->id]);
-    GroupMember::factory()->create(['group_id' => $group->id, 'user_id' => $owner->id, 'created_at' => '2026-01-01', 'updated_at' => '2026-01-01']);
-    GroupMember::factory()->create(['group_id' => $group->id, 'user_id' => $newer->id, 'created_at' => '2026-03-01', 'updated_at' => '2026-03-01']);
-    GroupMember::factory()->create(['group_id' => $group->id, 'user_id' => $older->id, 'created_at' => '2026-02-01', 'updated_at' => '2026-02-01']);
-
-    withToken($access)->deleteJson('/api/v1/me')->assertNoContent();
-
-    expect($group->refresh()->owner_id)->toBe($older->id);
-    // The departing user's own membership row goes; the two that remain do not.
-    assertDatabaseCount('group_members', 2);
-});
-
-it('deletes a sole-member group and leaves its plans intact with group_id cleared', function (): void {
-    [$owner, , $access] = signIn();
+    $survivor = User::factory()->hasProfile()->create();
 
     $group = Group::factory()->create(['owner_id' => $owner->id]);
     GroupMember::factory()->create(['group_id' => $group->id, 'user_id' => $owner->id, 'created_at' => now(), 'updated_at' => now()]);
+    GroupMember::factory()->create(['group_id' => $group->id, 'user_id' => $survivor->id, 'created_at' => now(), 'updated_at' => now()]);
 
-    $survivor = User::factory()->hasProfile()->create();
     $plan = Plan::factory()->create(['owner_id' => $survivor->id, 'group_id' => $group->id]);
     member($plan, $survivor, MemberRole::Owner, '2026-01-01 00:00:00');
 
     withToken($access)->deleteJson('/api/v1/me')->assertNoContent();
 
     // plans.group_id is nullable with SET NULL, which is exactly what makes deleting the
-    // Group safe (§9.3 step 3). The Plan survives with its group association cleared.
+    // Group safe. The Plan survives with its group association cleared, and the other
+    // member keeps everything they could ever see - the Plan - but not the private Group.
     assertDatabaseEmpty('groups');
     expect($plan->refresh()->group_id)->toBeNull();
     expect($plan->refresh()->status)->toBe(PlanStatus::Active->value);
@@ -420,45 +416,11 @@ it('does not hand a plan to a suspended member', function (): void {
     expect($plan->refresh()->owner_id)->toBe($usable->id);
 });
 
-it('does not hand a group to a soft-deleted member', function (): void {
-    // Worse here than for Plans, because groups.owner_id has no archive branch to fall back
-    // on: a Group left pointing at a soft-deleted user makes that user's day-30 forceDelete()
-    // hit RESTRICT every night for ever, with the purge reporting a failure it cannot resolve.
-    [$owner, , $access] = signIn();
-    $departed = User::factory()->hasProfile()->create();
-
-    $group = Group::factory()->create(['owner_id' => $owner->id]);
-    GroupMember::factory()->create(['group_id' => $group->id, 'user_id' => $owner->id, 'created_at' => '2026-01-01 00:00:00']);
-    GroupMember::factory()->create(['group_id' => $group->id, 'user_id' => $departed->id, 'created_at' => '2026-02-01 00:00:00']);
-
-    $departed->delete();
-
-    withToken($access)->deleteJson('/api/v1/me')->assertNoContent();
-
-    // No eligible member left, so the sole-member branch applies and the Group goes. Safe
-    // because plans.group_id is nullable with SET NULL.
-    expect(Group::query()->whereKey($group->id)->exists())->toBeFalse();
-});
-
-it('does not hand a group to a suspended member', function (): void {
-    [$owner, , $access] = signIn();
-    $suspended = User::factory()->hasProfile()->create(['suspended_at' => now()]);
-    $usable = User::factory()->hasProfile()->create();
-
-    $group = Group::factory()->create(['owner_id' => $owner->id]);
-    GroupMember::factory()->create(['group_id' => $group->id, 'user_id' => $owner->id, 'created_at' => '2026-01-01 00:00:00']);
-    GroupMember::factory()->create(['group_id' => $group->id, 'user_id' => $suspended->id, 'created_at' => '2026-02-01 00:00:00']);
-    GroupMember::factory()->create(['group_id' => $group->id, 'user_id' => $usable->id, 'created_at' => '2026-05-01 00:00:00']);
-
-    withToken($access)->deleteJson('/api/v1/me')->assertNoContent();
-
-    expect($group->refresh()->owner_id)->toBe($usable->id);
-});
-
 it('leaves no purgeable user owning a plan or a group, which is what makes the purge quiet', function (): void {
-    // The end-to-end statement of the two branches above, through the command that pays for
-    // getting them wrong. Both candidates are unusable, so both resources resolve without a
-    // transfer, and thirty days later the purge finds nothing it has to refuse.
+    // The end-to-end statement of the Plan and Group branches, through the command that pays for
+    // getting them wrong. The Plan's only candidate is unusable, so it resolves without a
+    // transfer; the Group is deleted as every owned Group is; and thirty days later the purge
+    // finds nothing it has to refuse.
     [$owner, , $access] = signIn();
     $departed = User::factory()->hasProfile()->create();
     $departed->delete();
