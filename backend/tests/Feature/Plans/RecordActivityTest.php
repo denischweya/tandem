@@ -243,7 +243,7 @@ it('stores the subject and the metadata it was given, not the column default', f
         ->and($metadata)->toBe(['from' => 'member', 'to' => 'admin']);
 });
 
-it('writes a row for every one of the nine types, with the shape section 11.1 gives it', function (): void {
+it('writes a row for every activity type, with the shape section 11.1 gives it', function (): void {
     $plan = Plan::factory()->create();
     $actor = User::factory()->hasProfile()->create();
     $record = app(RecordActivity::class);
@@ -281,6 +281,8 @@ it('writes a row for every one of the nine types, with the shape section 11.1 gi
         'event.confirmed' => [RecordActivity::SUBJECT_EVENT, $plan->id, ['starts_at' => '2026-12-05T18:00:00.000+00:00', 'ends_at' => '2026-12-05T20:00:00.000+00:00']],
         'event.rescheduled' => [RecordActivity::SUBJECT_EVENT, $plan->id, ['starts_at' => '2026-12-06T18:00:00.000+00:00', 'ends_at' => '2026-12-06T20:00:00.000+00:00']],
         'event.cancelled' => [RecordActivity::SUBJECT_EVENT, $plan->id, []],
+        'member.added' => [RecordActivity::SUBJECT_USER, $actor->id, []],
+        'member.declined' => [RecordActivity::SUBJECT_USER, $actor->id, []],
     ];
 
     expect(array_map(fn (ActivityType $type) => $type->value, ActivityType::cases()))
@@ -292,7 +294,7 @@ it('writes a row for every one of the nine types, with the shape section 11.1 gi
         $record->execute($plan->id, $actor->id, $type, $subjectType, $subjectId, $metadata);
     }
 
-    assertDatabaseCount('plan_activity', 12);
+    assertDatabaseCount('plan_activity', 14);
 
     expect(PlanActivity::query()->orderBy('activity_type')->pluck('activity_type')->all())
         ->toBe([
@@ -300,6 +302,8 @@ it('writes a row for every one of the nine types, with the shape section 11.1 gi
             'event.confirmed',
             'event.rescheduled',
             'invite.revoked',
+            'member.added',
+            'member.declined',
             'member.invited',
             'member.joined',
             'member.left',
@@ -326,6 +330,8 @@ it('writes a row for every one of the nine types, with the shape section 11.1 gi
             'event.confirmed' => 'PlanEvent',
             'event.rescheduled' => 'PlanEvent',
             'invite.revoked' => 'PlanInvite',
+            'member.added' => 'User',
+            'member.declined' => 'User',
             'member.invited' => 'PlanInvite',
             'member.joined' => 'User',
             'member.left' => 'User',
