@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Application\People\PeopleRepository;
 use App\Application\Plans\InviteRepository;
 use App\Application\Plans\PlanActivityRepository;
 use App\Application\Plans\PlanMemberRepository;
@@ -22,6 +23,7 @@ use App\Infrastructure\OpenApi\PasswordRuleTransformer;
 use App\Infrastructure\Outbox\OutboxHandlers;
 use App\Infrastructure\Persistence\Eloquent\EloquentBusyBlockRepository;
 use App\Infrastructure\Persistence\Eloquent\EloquentInviteRepository;
+use App\Infrastructure\Persistence\Eloquent\EloquentPeopleRepository;
 use App\Infrastructure\Persistence\Eloquent\EloquentPlanActivityRepository;
 use App\Infrastructure\Persistence\Eloquent\EloquentPlanMemberRepository;
 use App\Infrastructure\Persistence\Eloquent\EloquentPlanMessageRepository;
@@ -55,6 +57,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(PlanMessageRepository::class, EloquentPlanMessageRepository::class);
         $this->app->bind(BusyBlockRepository::class, EloquentBusyBlockRepository::class);
         $this->app->bind(SchedulingRepository::class, EloquentSchedulingRepository::class);
+        $this->app->bind(PeopleRepository::class, EloquentPeopleRepository::class);
         $this->app->singleton(OutboxHandlers::class);
 
         // Scramble documents the string rule `min:12` but ships nothing that understands
