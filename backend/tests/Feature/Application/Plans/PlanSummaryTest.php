@@ -8,7 +8,9 @@ use App\Domain\Plans\MemberRole;
 use App\Domain\Plans\MemberStatus;
 use App\Domain\Plans\PlanStatus;
 use App\Domain\Plans\Visibility;
+use App\Domain\Scheduling\EventStatus;
 use App\Models\Plan;
+use App\Models\PlanEvent;
 use Illuminate\Support\Carbon;
 
 // Not in Task B's own Test files list. fromContext()'s only production caller is a controller
@@ -57,6 +59,13 @@ function planFixtureForSummary(): Plan
         'updated_at' => Carbon::parse('2026-02-02 00:00:00+00:00'),
     ]);
 
+    // fromContext() reads $plan->confirmedEvent. Production callers eager-load it
+    // (findVisibleTo()/listForActor()); an unsaved model left without the relation would
+    // lazy-load it instead and query plan_events - a table this file never migrates, since it
+    // deliberately does not use RefreshDatabase. Set it the way an eager load would, so the
+    // fixture never reaches the database.
+    $plan->setRelation('confirmedEvent', null);
+
     return $plan;
 }
 
@@ -99,4 +108,40 @@ it('maps a null archived_at straight through', function (): void {
     $context = new PlanContext($plan, 1, MemberRole::Member, MemberStatus::Active);
 
     expect(PlanSummary::fromContext($context)->archivedAt)->toBeNull();
+});
+
+it('maps a null confirmed event to a null event', function (): void {
+    $context = new PlanContext(planFixtureForSummary(), 1, MemberRole::Member, MemberStatus::Active);
+
+    expect(PlanSummary::fromContext($context)->event)->toBeNull();
+});
+
+it('maps the eager-loaded confirmed event onto the summary event', function (): void {
+    $plan = planFixtureForSummary();
+
+    $event = new PlanEvent;
+    // starts_at/ends_at distinct, for the same named-argument-swap reason as the plan fixture.
+    $event->forceFill([
+        'id' => '0192f0a1-cccc-7000-8000-000000000003',
+        'plan_id' => $plan->id,
+        'suggestion_id' => '0192f0a1-dddd-7000-8000-000000000004',
+        'title' => 'Confirmed dinner',
+        'location' => 'Corner bistro',
+        'starts_at' => Carbon::parse('2026-08-01 18:00:00+00:00'),
+        'ends_at' => Carbon::parse('2026-08-01 20:30:00+00:00'),
+        'timezone' => 'Europe/Paris',
+        'status' => EventStatus::Confirmed->value,
+    ]);
+    $plan->setRelation('confirmedEvent', $event);
+
+    $summary = PlanSummary::fromContext(new PlanContext($plan, 3, MemberRole::Owner, MemberStatus::Active));
+
+    expect($summary->event)->not->toBeNull()
+        ->and($summary->event?->id)->toBe('0192f0a1-cccc-7000-8000-000000000003')
+        ->and($summary->event?->title)->toBe('Confirmed dinner')
+        ->and($summary->event?->startsAt->format(DATE_ATOM))->toBe('2026-08-01T18:00:00+00:00', 'startsAt must be starts_at, not ends_at')
+        ->and($summary->event?->endsAt->format(DATE_ATOM))->toBe('2026-08-01T20:30:00+00:00', 'endsAt must be ends_at, not starts_at')
+        ->and($summary->event?->timezone)->toBe('Europe/Paris', 'the event timezone, not the plan timezone')
+        ->and($summary->event?->location)->toBe('Corner bistro')
+        ->and($summary->event?->suggestionId)->toBe('0192f0a1-dddd-7000-8000-000000000004');
 });
