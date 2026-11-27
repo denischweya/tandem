@@ -25,10 +25,12 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Illuminate\Testing\PendingCommand;
+use Illuminate\Testing\TestResponse;
 use Illuminate\Translation\PotentiallyTranslatedString;
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
 use Monolog\LogRecord;
+use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
 
 use function Pest\Laravel\artisan;
@@ -662,6 +664,9 @@ function planRoutePayloads(): array
         'patch /plans/{plan}/members/{user}' => ['role' => 'admin'],
         'delete /plans/{plan}/members/{user}' => [],
         'post /plans/{plan}/invites' => ['email' => 'invitee@example.test', 'role' => 'member'],
+        // '{user}' is substituted by planRoutePayload()'s caller with a real id: user_ids must be
+        // the actor's People, which no fixed uuid can be.
+        'post /plans/{plan}/members' => ['user_ids' => ['{user}']],
         'get /plans/{plan}/invites' => [],
         'delete /plans/{plan}/invites/{invite}' => [],
         // size:64 is JoinPlanRequest's rule, so a shorter value answers 422 before the
@@ -679,11 +684,14 @@ function planRoutePayloads(): array
 }
 
 /**
- * The request body for one Plan route, or a named failure.
+ * The request body for one Plan route, or a named failure. A list value of exactly ['{name}']
+ * is replaced by [$substitutions[name]] when one is given - the one payload that needs a real
+ * row's id (POST /plans/{plan}/members) declares ['{user}'].
  *
+ * @param  array<string, string>  $substitutions
  * @return array<string, mixed>
  */
-function planRoutePayload(string $key): array
+function planRoutePayload(string $key, array $substitutions = []): array
 {
     $payloads = planRoutePayloads();
 
@@ -691,7 +699,17 @@ function planRoutePayload(string $key): array
         throw new RuntimeException("No request payload is declared for [{$key}]: add one to planRoutePayloads() in tests/Pest.php.");
     }
 
-    return $payloads[$key];
+    $payload = $payloads[$key];
+
+    foreach ($payload as $field => $value) {
+        foreach ($substitutions as $name => $replacement) {
+            if ($value === ['{'.$name.'}']) {
+                $payload[$field] = [$replacement];
+            }
+        }
+    }
+
+    return $payload;
 }
 
 /**
@@ -819,4 +837,64 @@ function rateLimiterKeyCallsIn(string $php): array
     }
 
     return $calls;
+}
+
+/**
+ * A signed-in user with a known display name, for the people-and-groups suites: [User, access].
+ *
+ * @return array{User, string}
+ */
+function signedInPerson(string $displayName, bool $verified = true): array
+{
+    $user = User::factory()
+        ->hasProfile(['display_name' => $displayName])
+        ->create(array_merge(
+            ['password_hash' => Hash::make('correct horse battery staple')],
+            $verified ? [] : ['email_verified_at' => null],
+        ));
+
+    [, , $access] = signIn($user);
+
+    return [$user, $access];
+}
+
+/**
+ * A user with a profile and no session, for someone who is only ever a subject of a request.
+ */
+function personNamed(string $displayName): User
+{
+    return User::factory()->hasProfile(['display_name' => $displayName])->create();
+}
+
+/**
+ * An active Plan owned by $owner with every one of $members as an active `member`: after this,
+ * each of them is in the owner's People and the owner is in each of theirs.
+ */
+function sharedPlan(User $owner, User ...$members): Plan
+{
+    $plan = ownedPlan($owner);
+
+    foreach ($members as $i => $member) {
+        member($plan, $member, MemberRole::Member, sprintf('2026-01-02T00:00:%02d+00:00', $i));
+    }
+
+    return $plan;
+}
+
+/**
+ * One field of every row in a JSON list, for list assertions. TestResponse::json() is mixed, so
+ * collect() over it cannot be typed; this narrows it with a real check instead.
+ *
+ * @param  TestResponse<Response>  $response
+ * @return list<mixed>
+ */
+function pluckJson(TestResponse $response, string $path, string $field): array
+{
+    $rows = $response->json($path);
+
+    if (! is_array($rows)) {
+        throw new RuntimeException("The response has no list at [{$path}].");
+    }
+
+    return array_values(array_map(fn (mixed $row): mixed => is_array($row) ? ($row[$field] ?? null) : null, $rows));
 }
