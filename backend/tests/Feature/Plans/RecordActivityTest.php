@@ -243,7 +243,7 @@ it('stores the subject and the metadata it was given, not the column default', f
         ->and($metadata)->toBe(['from' => 'member', 'to' => 'admin']);
 });
 
-it('writes a row for every one of the nine types, with the shape section 11.1 gives it', function (): void {
+it('writes a row for every activity type, with the shape section 11.1 gives it', function (): void {
     $plan = Plan::factory()->create();
     $actor = User::factory()->hasProfile()->create();
     $record = app(RecordActivity::class);
@@ -276,6 +276,8 @@ it('writes a row for every one of the nine types, with the shape section 11.1 gi
         'member.removed' => [RecordActivity::SUBJECT_USER, $actor->id, []],
         'member.role_changed' => [RecordActivity::SUBJECT_USER, $actor->id, ['from' => 'member', 'to' => 'admin']],
         'invite.revoked' => [RecordActivity::SUBJECT_INVITE, $plan->id, []],
+        'member.added' => [RecordActivity::SUBJECT_USER, $actor->id, []],
+        'member.declined' => [RecordActivity::SUBJECT_USER, $actor->id, []],
     ];
 
     expect(array_map(fn (ActivityType $type) => $type->value, ActivityType::cases()))
@@ -287,11 +289,13 @@ it('writes a row for every one of the nine types, with the shape section 11.1 gi
         $record->execute($plan->id, $actor->id, $type, $subjectType, $subjectId, $metadata);
     }
 
-    assertDatabaseCount('plan_activity', 9);
+    assertDatabaseCount('plan_activity', 11);
 
     expect(PlanActivity::query()->orderBy('activity_type')->pluck('activity_type')->all())
         ->toBe([
             'invite.revoked',
+            'member.added',
+            'member.declined',
             'member.invited',
             'member.joined',
             'member.left',
@@ -315,6 +319,8 @@ it('writes a row for every one of the nine types, with the shape section 11.1 gi
     expect(PlanActivity::query()->orderBy('activity_type')->pluck('subject_type', 'activity_type')->all())
         ->toBe([
             'invite.revoked' => 'PlanInvite',
+            'member.added' => 'User',
+            'member.declined' => 'User',
             'member.invited' => 'PlanInvite',
             'member.joined' => 'User',
             'member.left' => 'User',
