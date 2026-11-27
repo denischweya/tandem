@@ -10,6 +10,10 @@ use App\Http\Requests\Api\V1\Auth\RefreshTokenRequest;
 use App\Http\Requests\Api\V1\Auth\RegisterRequest;
 use App\Http\Requests\Api\V1\Auth\ResetPasswordRequest;
 use App\Http\Requests\Api\V1\Auth\VerifyEmailRequest;
+use App\Http\Requests\Api\V1\Groups\AddGroupMembersRequest;
+use App\Http\Requests\Api\V1\Groups\AddPlanMembersRequest;
+use App\Http\Requests\Api\V1\Groups\CreateGroupRequest;
+use App\Http\Requests\Api\V1\Groups\UpdateGroupRequest;
 use App\Http\Requests\Api\V1\Plans\AddReactionRequest;
 use App\Http\Requests\Api\V1\Plans\ChangeMemberRoleRequest;
 use App\Http\Requests\Api\V1\Plans\CreatePlanRequest;
@@ -425,6 +429,31 @@ it('declares every error status the application itself raises', function (): voi
         ['delete', '/plans/{plan}/event', '403'],
         ['delete', '/plans/{plan}/event', '404'],
         ['delete', '/plans/{plan}/event', '409'],
+        // People and groups (backend/docs/people-groups-api.md).
+        // AddPlanMembersTest: "refuses a plain member with 403", "refuses an unverified owner
+        // with 403 and writes nothing", "answers a non-member with the one Plan-not-found 404",
+        // "refuses an archived Plan with 409", "refuses a private Plan with 409" and
+        // "shares the plan-invites budget and answers 429 past it"
+        ['post', '/plans/{plan}/members', '403'],
+        ['post', '/plans/{plan}/members', '404'],
+        ['post', '/plans/{plan}/members', '409'],
+        ['post', '/plans/{plan}/members', '429'],
+        // GroupsTest: "refuses a fifty-first group with 409" and "throttles group writes at sixty an hour"
+        ['post', '/groups', '409'],
+        ['post', '/groups', '429'],
+        // GroupsTest: "answers the one Group-not-found 404 for someone else's group on every route"
+        ['get', '/groups/{group}', '404'],
+        ['patch', '/groups/{group}', '404'],
+        ['delete', '/groups/{group}', '404'],
+        ['post', '/groups/{group}/members', '404'],
+        // GroupMembersTest: "answers 404 for a person who is not in the group"; GroupsTest's
+        // someone-else's-group case above covers the Group-not-found half
+        ['delete', '/groups/{group}/members/{user}', '404'],
+        // GroupsTest: "throttles group writes at sixty an hour" (the members route shares the bucket)
+        ['post', '/groups/{group}/members', '429'],
+        // PlanInvitationsTest: "answers the one invitation 404 for every unanswerable case"
+        ['post', '/invitations/{plan}/accept', '404'],
+        ['post', '/invitations/{plan}/decline', '404'],
     ];
 
     foreach ($expected as [$method, $path, $status]) {
@@ -676,8 +705,9 @@ it('wraps every success response in the data envelope', function (): void {
     // enveloped 2xx (a Resource) or one bodyless 204, and nothing here needs that restated by
     // hand once the pair above is read directly off the thing it counts.
     // Scheduling adds six enveloped (two busy-block reads/writes, search, suggestions,
-    // response, confirm) and one bodyless (cancel the event).
-    expect([$enveloped, $bodyless])->toBe([27, 11]);
+    // response, confirm) and one bodyless (cancel the event); people and groups add nine
+    // enveloped and three bodyless.
+    expect([$enveloped, $bodyless])->toBe([36, 14]);
 });
 
 it('publishes both session expiries as date-time, not as a bare string', function (): void {
@@ -782,6 +812,10 @@ it('publishes required-versus-optional exactly as the rules state it', function 
         'SearchAvailabilityRequest' => SearchAvailabilityRequest::class,
         'RespondToSuggestionRequest' => RespondToSuggestionRequest::class,
         'ConfirmSuggestionRequest' => ConfirmSuggestionRequest::class,
+        'CreateGroupRequest' => CreateGroupRequest::class,
+        'UpdateGroupRequest' => UpdateGroupRequest::class,
+        'AddGroupMembersRequest' => AddGroupMembersRequest::class,
+        'AddPlanMembersRequest' => AddPlanMembersRequest::class,
     ];
 
     expect(array_keys($classes))->toEqualCanonicalizing(
@@ -995,10 +1029,11 @@ it('publishes the IANA note on registration timezone, and no other prose anywher
     );
 
     expect($queryParameterCount)->toBe(
-        13,
-        'The parameter walk above visited a different number of QUERY parameters than the five '
+        20,
+        'The parameter walk above visited a different number of QUERY parameters than the eight '
         .'FormRequests with query keys publish - VerifyEmailRequest (4), ListPlansRequest (3), '
-        .'ListPlanMembersRequest (2), ListPlanActivityRequest (2) and ListPlanMessagesRequest (2). '
+        .'ListPlanMembersRequest (2), ListPlanActivityRequest (2), ListPlanMessagesRequest (2), '
+        .'ListPeopleRequest (3), ListGroupsRequest (2) and ListPlanInvitationsRequest (2). '
         .'A new filter on one of those five moves this number and is meant to.',
     );
 
@@ -1287,6 +1322,32 @@ it('publishes the IANA note on registration timezone, and no other prose anywher
         'paths./plans/{plan}/event.delete.responses.403.description',
         'paths./plans/{plan}/event.delete.responses.404.description',
         'paths./plans/{plan}/event.delete.responses.409.description',
+        'paths./plans/{plan}/members.post.responses.200.description',
+        'paths./plans/{plan}/members.post.responses.403.description',
+        'paths./plans/{plan}/members.post.responses.404.description',
+        'paths./plans/{plan}/members.post.responses.409.description',
+        'paths./plans/{plan}/members.post.responses.429.description',
+        'paths./groups.get.responses.200.description',
+        'paths./groups.post.responses.201.description',
+        'paths./groups.post.responses.409.description',
+        'paths./groups.post.responses.429.description',
+        'paths./groups/{group}.get.responses.200.description',
+        'paths./groups/{group}.get.responses.404.description',
+        'paths./groups/{group}.patch.responses.200.description',
+        'paths./groups/{group}.patch.responses.404.description',
+        'paths./groups/{group}.delete.responses.204.description',
+        'paths./groups/{group}.delete.responses.404.description',
+        'paths./groups/{group}/members.post.responses.200.description',
+        'paths./groups/{group}/members.post.responses.404.description',
+        'paths./groups/{group}/members.post.responses.429.description',
+        'paths./groups/{group}/members/{user}.delete.responses.204.description',
+        'paths./groups/{group}/members/{user}.delete.responses.404.description',
+        'paths./people.get.responses.200.description',
+        'paths./invitations.get.responses.200.description',
+        'paths./invitations/{plan}/accept.post.responses.200.description',
+        'paths./invitations/{plan}/accept.post.responses.404.description',
+        'paths./invitations/{plan}/decline.post.responses.204.description',
+        'paths./invitations/{plan}/decline.post.responses.404.description',
     ], 'The document now publishes a different set of description/summary paths than were last '
         .'enumerated here, in a position neither $prose nor either parameter count names above. The '
         .'diff names the exact path that was added, removed or changed - add it to $prose\'s '

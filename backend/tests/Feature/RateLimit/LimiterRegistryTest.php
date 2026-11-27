@@ -64,7 +64,7 @@ uses(RefreshDatabase::class);
  * what it is for. tests/Feature/RateLimit/LimiterKeyHygieneTest.php is the gate on that
  * distinction.
  */
-it('throttles exactly nine routes, and every limiter they name is registered', function (): void {
+it('throttles exactly twelve routes, and every limiter they name is registered', function (): void {
     $router = app('router');
 
     // Route::getRoutes() returns the RouteCollection; the collection's own getRoutes() returns
@@ -146,19 +146,26 @@ it('throttles exactly nine routes, and every limiter they name is registered', f
     // the chat feature's own additions to §13's set, not extras outside it - both are the same
     // "limit the write, not the read" shape as plans-create and plan-invites).
     //
-    // AN EIGHTH ROW HERE IS NOT A TEST FAILURE TO BE FIXED BY EDITING THIS LIST. It means a rate
+    // The people-and-groups wave adds three rows (backend/docs/people-groups-api.md records the
+    // decision): groups-write on the two Group inserts, and plan-invites reused on
+    // POST /plans/{plan}/members because a direct add is an invitation.
+    //
+    // AN ELEVENTH ROW HERE IS NOT A TEST FAILURE TO BE FIXED BY EDITING THIS LIST. It means a rate
     // limit landed without a §13 decision; amend §13 first, then this literal.
     expect($throttled)->toBe([
         ['auth.forgot-password', 'api/v1/auth/forgot-password', 'auth-forgot-password'],
         ['auth.register', 'api/v1/auth/register', 'auth-register'],
+        ['groups.members.store', 'api/v1/groups/{group}/members', 'groups-write'],
+        ['groups.store', 'api/v1/groups', 'groups-write'],
         ['invites.preview', 'api/v1/invites/{token}', 'invite-lookup'],
         ['me.busy-blocks.update', 'api/v1/me/busy-blocks', 'busy-blocks-sync'],
         ['plans.availability-searches.store', 'api/v1/plans/{plan}/availability-searches', 'availability-search'],
         ['plans.invites.store', 'api/v1/plans/{plan}/invites', 'plan-invites'],
+        ['plans.members.store', 'api/v1/plans/{plan}/members', 'plan-invites'],
         ['plans.messages.reactions.store', 'api/v1/plans/{plan}/messages/{message}/reactions', 'chat-react'],
         ['plans.messages.store', 'api/v1/plans/{plan}/messages', 'chat-send'],
         ['plans.store', 'api/v1/plans', 'plans-create'],
-    ], 'spec §8.2 and §13: nine throttled routes in the whole API - seven from Waves 1a/2 and chat, plus the scheduling sub-project\'s busy-block sync and availability search');
+    ], 'spec §8.2 and §13: twelve throttled routes in the whole API - seven from Waves 1a/2 and chat, the scheduling sub-project\'s busy-block sync and availability search, and the people-and-groups wave\'s three');
 
     // A route may name a limiter nobody registered. Laravel's answer is
     // MissingRateLimiterException - "Rate limiter [<name>] is not defined." from

@@ -62,6 +62,7 @@ it('accounts for every api/v1 route as Wave 1a, a Plan route, or a named exempti
         'post /plans/{plan}/availability-searches',
         'post /plans/{plan}/invites',
         'post /plans/{plan}/join',
+        'post /plans/{plan}/members',
         'post /plans/{plan}/messages',
         'post /plans/{plan}/messages/{message}/reactions',
         'post /plans/{plan}/suggestions/{suggestion}/confirm',
@@ -73,7 +74,7 @@ it('accounts for every api/v1 route as Wave 1a, a Plan route, or a named exempti
     // emptying of both sides cannot satisfy - the same shape as the envelope/bodyless pair
     // counter in tests/Feature/Contract/OpenApiContractTest.php.
     expect(planRouteKeys())->toBe($expected);
-    expect(planRouteKeys())->toHaveCount(25);
+    expect(planRouteKeys())->toHaveCount(26);
 
     // A payload row per route, checked here rather than discovered as a RuntimeException in
     // the middle of a loop three tests later.
@@ -104,12 +105,27 @@ it('accounts for every api/v1 route as Wave 1a, a Plan route, or a named exempti
     // §10.3's invite preview is reached by people who are members of nothing, so it cannot sit
     // in a non-member-404 matrix: every failure there answers the one InviteNotUsable body
     // instead (§17.2's closing paragraph), covered by tests/Feature/Plans/PreviewInviteTest.php.
+    // People, Groups and invitations are not Plan routes and not Wave 1a. Each has its own
+    // privacy suite: tests/Feature/People/ListPeopleTest.php, tests/Feature/Groups/* and
+    // tests/Feature/Plans/PlanInvitationsTest.php (the invitation routes answer their own one
+    // 404 body for every "nothing to answer" case, not PlanNotVisible's).
     $exempt = [
         'get /invites/{token}',
         // The caller's own busy blocks: /me routes name no Plan, and the result set is the
         // caller's own data, so there is nobody for whom it could be a non-member 404.
         'get /me/busy-blocks',
         'put /me/busy-blocks',
+        'get /people',
+        'get /groups',
+        'post /groups',
+        'get /groups/{group}',
+        'patch /groups/{group}',
+        'delete /groups/{group}',
+        'post /groups/{group}/members',
+        'delete /groups/{group}/members/{user}',
+        'get /invitations',
+        'post /invitations/{plan}/accept',
+        'post /invitations/{plan}/decline',
     ];
 
     // The blind spot this closes: planRouteTable() only sees routes under /plans, so a route
@@ -143,7 +159,7 @@ it('declares no route pattern on any Plan route', function (): void {
         $checked++;
     }
 
-    expect($checked)->toBe(25);
+    expect($checked)->toBe(26);
 });
 
 it('answers 404 with the one Plan-not-found body on every Plan route a non-member can reach', function (): void {
@@ -178,7 +194,7 @@ it('answers 404 with the one Plan-not-found body on every Plan route a non-membe
             'suggestion' => $suggestion->id,
         ]);
 
-        $response = withToken($outsiderAccess)->json(strtoupper($method), $uri, planRoutePayload($key));
+        $response = withToken($outsiderAccess)->json(strtoupper($method), $uri, planRoutePayload($key, ['user' => $activeMember->id]));
 
         expect($response->getStatusCode())->toBe(404, "{$key} must answer 404 for a non-member, not 403 and not 200");
         expect($response->getContent())->toBe('{"message":"Plan not found."}', "{$key} must answer the one PlanNotVisible body for a non-member");
@@ -186,9 +202,9 @@ it('answers 404 with the one Plan-not-found body on every Plan route a non-membe
         $checked++;
     }
 
-    // Twenty-five Plan routes, minus `get /plans` and `post /plans` (no {plan} to be a
-    // non-member of) and minus `post /plans/{plan}/join` (the exemption above) = twenty-two.
-    expect($checked)->toBe(22);
+    // Twenty-six Plan routes, minus `get /plans` and `post /plans` (no {plan} to be a
+    // non-member of) and minus `post /plans/{plan}/join` (the exemption above) = twenty-three.
+    expect($checked)->toBe(23);
 });
 
 it('answers 200, 201 or 204 on the same routes for the Plan owner', function (): void {
@@ -223,7 +239,7 @@ it('answers 200, 201 or 204 on the same routes for the Plan owner', function ():
             'suggestion' => $suggestion->id,
         ]);
 
-        $response = withToken($ownerAccess)->json(strtoupper($method), $uri, planRoutePayload($key));
+        $response = withToken($ownerAccess)->json(strtoupper($method), $uri, planRoutePayload($key, ['user' => $activeMember->id]));
 
         // Not `not->toBe(404)`: spec §5.4 says every successful Wave 2 answer is 200, 201 or
         // 204, and a 403 or a 422 here would mean the fixture is wrong in a way the suite above
@@ -241,5 +257,5 @@ it('answers 200, 201 or 204 on the same routes for the Plan owner', function ():
         $checked++;
     }
 
-    expect($checked)->toBe(22);
+    expect($checked)->toBe(23);
 });

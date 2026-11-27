@@ -78,6 +78,7 @@ it('gates exactly the Plan routes spec 7.5 names, read off the route table', fun
         'plans.members.update' => true,    // acts on another member: changes their role
         'plans.members.destroy' => false,  // see the note below - the one row middleware cannot express
         'plans.invites.store' => true,     // acts on another person's prospective membership
+        'plans.members.store' => true,     // invites other people directly, and writes member.added rows
         'plans.invites.index' => true,     // §10.8: Owner and Admin, not a read exemption
         'plans.invites.destroy' => true,   // revokes another person's invitation
         'plans.join' => false,             // the invite token is the credential, not `verified`
@@ -159,6 +160,7 @@ it('gates exactly the Plan routes spec 7.5 names, read off the route table', fun
         'plans.members.update' => true,
         'plans.members.destroy' => true,
         'plans.invites.store' => true,
+        'plans.members.store' => true,
         'plans.invites.index' => true,
         'plans.invites.destroy' => true,
         'plans.join' => true,
