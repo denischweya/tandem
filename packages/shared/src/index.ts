@@ -46,3 +46,17 @@ export {
   EditMessageRequestSchema,
   AddReactionRequestSchema,
 } from './validation/chat';
+export {
+  PersonResourceSchema,
+  PersonPageSchema,
+  GroupMemberResourceSchema,
+  GroupResourceSchema,
+  GroupPageSchema,
+  AddedPlanMembersResourceSchema,
+  PlanInvitationResourceSchema,
+  PlanInvitationPageSchema,
+  CreateGroupRequestSchema,
+  UpdateGroupRequestSchema,
+  AddGroupMembersRequestSchema,
+  AddPlanMembersRequestSchema,
+} from './validation/people';
