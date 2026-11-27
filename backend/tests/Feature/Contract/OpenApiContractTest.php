@@ -21,6 +21,10 @@ use App\Http\Requests\Api\V1\Plans\ListPlanMembersRequest;
 use App\Http\Requests\Api\V1\Plans\ListPlansRequest;
 use App\Http\Requests\Api\V1\Plans\SendMessageRequest;
 use App\Http\Requests\Api\V1\Plans\UpdatePlanRequest;
+use App\Http\Requests\Api\V1\Scheduling\ConfirmSuggestionRequest;
+use App\Http\Requests\Api\V1\Scheduling\RespondToSuggestionRequest;
+use App\Http\Requests\Api\V1\Scheduling\SearchAvailabilityRequest;
+use App\Http\Requests\Api\V1\Scheduling\SyncBusyBlocksRequest;
 use App\Http\Requests\Api\V1\UpdateProfileRequest;
 use Dedoc\Scramble\Attributes\Response as ScrambleResponseAttribute;
 use Illuminate\Foundation\Http\FormRequest;
@@ -402,6 +406,25 @@ it('declares every error status the application itself raises', function (): voi
         ['post', '/plans/{plan}/messages/{message}/reactions', '429'],
         ['delete', '/plans/{plan}/messages/{message}/reactions/{reaction}', '403'],
         ['delete', '/plans/{plan}/messages/{message}/reactions/{reaction}', '404'],
+        // Scheduling. 429s: tests/Feature/Scheduling/BusyBlocksTest.php and
+        // AvailabilitySearchTest.php ("throttles ..."). 403/404/409 for each Plan route:
+        // AvailabilitySearchTest.php, SuggestionsTest.php and ConfirmSuggestionTest.php
+        // (role, non-member, stale/foreign suggestion, archived Plan, unverified cases).
+        ['put', '/me/busy-blocks', '429'],
+        ['post', '/plans/{plan}/availability-searches', '403'],
+        ['post', '/plans/{plan}/availability-searches', '404'],
+        ['post', '/plans/{plan}/availability-searches', '409'],
+        ['post', '/plans/{plan}/availability-searches', '429'],
+        ['get', '/plans/{plan}/suggestions', '404'],
+        ['put', '/plans/{plan}/suggestions/{suggestion}/response', '403'],
+        ['put', '/plans/{plan}/suggestions/{suggestion}/response', '404'],
+        ['put', '/plans/{plan}/suggestions/{suggestion}/response', '409'],
+        ['post', '/plans/{plan}/suggestions/{suggestion}/confirm', '403'],
+        ['post', '/plans/{plan}/suggestions/{suggestion}/confirm', '404'],
+        ['post', '/plans/{plan}/suggestions/{suggestion}/confirm', '409'],
+        ['delete', '/plans/{plan}/event', '403'],
+        ['delete', '/plans/{plan}/event', '404'],
+        ['delete', '/plans/{plan}/event', '409'],
     ];
 
     foreach ($expected as [$method, $path, $status]) {
@@ -652,7 +675,9 @@ it('wraps every success response in the data envelope', function (): void {
     // 2xx (its collection, `data`-wrapped) and every write-route controller adds either one
     // enveloped 2xx (a Resource) or one bodyless 204, and nothing here needs that restated by
     // hand once the pair above is read directly off the thing it counts.
-    expect([$enveloped, $bodyless])->toBe([21, 10]);
+    // Scheduling adds six enveloped (two busy-block reads/writes, search, suggestions,
+    // response, confirm) and one bodyless (cancel the event).
+    expect([$enveloped, $bodyless])->toBe([27, 11]);
 });
 
 it('publishes both session expiries as date-time, not as a bare string', function (): void {
@@ -750,6 +775,13 @@ it('publishes required-versus-optional exactly as the rules state it', function 
         'SendMessageRequest' => SendMessageRequest::class,
         'EditMessageRequest' => EditMessageRequest::class,
         'AddReactionRequest' => AddReactionRequest::class,
+        // Scheduling. The first request classes with nested (`blocks.*`, `dates.*`) and
+        // conditionally required (`required_without`/`required_with`) rules - see the two
+        // adjustments in the loop below.
+        'SyncBusyBlocksRequest' => SyncBusyBlocksRequest::class,
+        'SearchAvailabilityRequest' => SearchAvailabilityRequest::class,
+        'RespondToSuggestionRequest' => RespondToSuggestionRequest::class,
+        'ConfirmSuggestionRequest' => ConfirmSuggestionRequest::class,
     ];
 
     expect(array_keys($classes))->toEqualCanonicalizing(
@@ -761,7 +793,9 @@ it('publishes required-versus-optional exactly as the rules state it', function 
     );
 
     foreach ($classes as $schemaName => $class) {
-        $rules = (new $class)->rules();
+        // Nested keys (`blocks.*.start`) describe items of a top-level array property, not
+        // properties of their own, so only top-level keys are compared here.
+        $rules = array_filter((new $class)->rules(), fn (string $field): bool => ! str_contains($field, '.'), ARRAY_FILTER_USE_KEY);
 
         $expectedRequired = [];
         foreach ($rules as $field => $fieldRules) {
@@ -772,7 +806,11 @@ it('publishes required-versus-optional exactly as the rules state it', function 
 
             // `sometimes` is what makes a field optional in the published schema, whatever else
             // sits beside it - including `required`, which then means "not empty IF present".
-            if (! in_array('sometimes', $flat, true)) {
+            // A `required_with`/`required_without` field is conditionally required, which a JSON
+            // schema `required` list cannot say, so it publishes as optional - correctly.
+            $conditional = array_filter($flat, fn (string $rule): bool => str_starts_with($rule, 'required_with'));
+
+            if (! in_array('sometimes', $flat, true) && $conditional === []) {
                 $expectedRequired[] = $field;
             }
         }
@@ -1227,6 +1265,28 @@ it('publishes the IANA note on registration timezone, and no other prose anywher
         'paths./plans/{plan}/messages/{message}/reactions/{reaction}.delete.responses.204.description',
         'paths./plans/{plan}/messages/{message}/reactions/{reaction}.delete.responses.403.description',
         'paths./plans/{plan}/messages/{message}/reactions/{reaction}.delete.responses.404.description',
+        'paths./me/busy-blocks.get.responses.200.description',
+        'paths./me/busy-blocks.put.responses.200.description',
+        'paths./me/busy-blocks.put.responses.429.description',
+        'paths./plans/{plan}/availability-searches.post.responses.201.description',
+        'paths./plans/{plan}/availability-searches.post.responses.403.description',
+        'paths./plans/{plan}/availability-searches.post.responses.404.description',
+        'paths./plans/{plan}/availability-searches.post.responses.409.description',
+        'paths./plans/{plan}/availability-searches.post.responses.429.description',
+        'paths./plans/{plan}/suggestions.get.responses.200.description',
+        'paths./plans/{plan}/suggestions.get.responses.404.description',
+        'paths./plans/{plan}/suggestions/{suggestion}/response.put.responses.200.description',
+        'paths./plans/{plan}/suggestions/{suggestion}/response.put.responses.403.description',
+        'paths./plans/{plan}/suggestions/{suggestion}/response.put.responses.404.description',
+        'paths./plans/{plan}/suggestions/{suggestion}/response.put.responses.409.description',
+        'paths./plans/{plan}/suggestions/{suggestion}/confirm.post.responses.200.description',
+        'paths./plans/{plan}/suggestions/{suggestion}/confirm.post.responses.403.description',
+        'paths./plans/{plan}/suggestions/{suggestion}/confirm.post.responses.404.description',
+        'paths./plans/{plan}/suggestions/{suggestion}/confirm.post.responses.409.description',
+        'paths./plans/{plan}/event.delete.responses.204.description',
+        'paths./plans/{plan}/event.delete.responses.403.description',
+        'paths./plans/{plan}/event.delete.responses.404.description',
+        'paths./plans/{plan}/event.delete.responses.409.description',
     ], 'The document now publishes a different set of description/summary paths than were last '
         .'enumerated here, in a position neither $prose nor either parameter count names above. The '
         .'diff names the exact path that was added, removed or changed - add it to $prose\'s '
