@@ -10,6 +10,7 @@ import {
   LogoutSchema,
   RefreshSchema,
   RegisterSchema,
+  ResendVerificationStatusSchema,
   ResetPasswordSchema,
   VerifyEmailSchema,
 } from './auth';
@@ -739,5 +740,16 @@ describe('the assertion harness itself', () => {
       [...exported].sort(),
       'src/index.ts does not export exactly the schemas in this directory',
     ).toEqual([...declared].sort());
+  });
+});
+
+describe('ResendVerificationStatusSchema', () => {
+  it('accepts the two success statuses and nothing else', () => {
+    expect(ResendVerificationStatusSchema.safeParse(202).success).toBe(true);
+    expect(ResendVerificationStatusSchema.safeParse(204).success).toBe(true);
+    // 200 is the status a client is most likely to assume, and the one the API never sends here.
+    expect(ResendVerificationStatusSchema.safeParse(200).success).toBe(false);
+    expect(ResendVerificationStatusSchema.safeParse(429).success).toBe(false);
+    expect(ResendVerificationStatusSchema.safeParse('202').success).toBe(false);
   });
 });
