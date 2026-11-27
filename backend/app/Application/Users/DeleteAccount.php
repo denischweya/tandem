@@ -12,11 +12,13 @@ use App\Infrastructure\Auth\AccessTokenRevoker;
 use App\Infrastructure\Outbox\OutboxWriter;
 use App\Models\Group;
 use App\Models\GroupMember;
+use App\Models\ManualBusyBlock;
 use App\Models\Plan;
 use App\Models\PlanActivity;
 use App\Models\PlanInvite;
 use App\Models\PlanMember;
 use App\Models\PlanMessage;
+use App\Models\SyncCursor;
 use App\Models\User;
 use DateTimeImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -173,6 +175,11 @@ final readonly class DeleteAccount
             $user->refreshTokens()->whereNull('revoked_at')->update(['revoked_at' => $now]);
             $this->accessTokens->revokeAllFor($user->id);
             $user->devices()->delete();
+
+            // Busy blocks and their sync window describe the user's private calendar, so they go
+            // now rather than waiting for the day-30 purge's cascade.
+            ManualBusyBlock::query()->where('user_id', $user->id)->delete();
+            SyncCursor::query()->where('user_id', $user->id)->delete();
 
             // Step 5. A soft delete: users.deleted_at exists so the day-30 purge
             // (App\Console\Commands\PurgeDeletedUsersCommand) has something to find, and so
