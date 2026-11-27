@@ -278,6 +278,7 @@ it('writes a row for every activity type, with the shape section 11.1 gives it',
         'invite.revoked' => [RecordActivity::SUBJECT_INVITE, $plan->id, []],
         'member.added' => [RecordActivity::SUBJECT_USER, $actor->id, []],
         'member.declined' => [RecordActivity::SUBJECT_USER, $actor->id, []],
+        'invitation.cancelled' => [RecordActivity::SUBJECT_USER, $actor->id, []],
     ];
 
     expect(array_map(fn (ActivityType $type) => $type->value, ActivityType::cases()))
@@ -289,10 +290,11 @@ it('writes a row for every activity type, with the shape section 11.1 gives it',
         $record->execute($plan->id, $actor->id, $type, $subjectType, $subjectId, $metadata);
     }
 
-    assertDatabaseCount('plan_activity', 11);
+    assertDatabaseCount('plan_activity', 12);
 
     expect(PlanActivity::query()->orderBy('activity_type')->pluck('activity_type')->all())
         ->toBe([
+            'invitation.cancelled',
             'invite.revoked',
             'member.added',
             'member.declined',
@@ -318,6 +320,7 @@ it('writes a row for every activity type, with the shape section 11.1 gives it',
     // rather than claiming away, though it does not weaken the independence this pin is for.
     expect(PlanActivity::query()->orderBy('activity_type')->pluck('subject_type', 'activity_type')->all())
         ->toBe([
+            'invitation.cancelled' => 'User',
             'invite.revoked' => 'PlanInvite',
             'member.added' => 'User',
             'member.declined' => 'User',

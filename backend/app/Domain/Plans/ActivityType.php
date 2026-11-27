@@ -14,11 +14,13 @@ namespace App\Domain\Plans;
 // API client, and MemberRole's docblock is already a leak waiting for exactly that mistake. A
 // line comment is not a doc comment, so getDocComment() never returns these lines.
 //
-// Nine cases from spec 11.1, plus two added by the people-and-groups wave
+// Nine cases from spec 11.1, plus three added by the people-and-groups wave
 // (backend/docs/people-groups-api.md): `member.added` is an owner or admin adding someone from
 // their People, which writes an `invited` plan_members row the person must accept, and
 // `member.declined` is that person saying no. Accepting writes the existing `member.joined`, so
-// the feed reads the same whichever way someone arrived. No twelfth without a decision. `plan.created` is already the literal
+// the feed reads the same whichever way someone arrived; `invitation.cancelled` is an owner or
+// admin withdrawing such a pending invitation (DELETE /plans/{plan}/invitations/{user}). No
+// thirteenth without a decision. `plan.created` is already the literal
 // PlanActivityFactory seeds, so the vocabulary is continued rather than invented. Case order is
 // the lifecycle of a Plan followed by the lifecycle of one person's membership of it, which is
 // the order MemberStatus's docblock already reads in.
@@ -48,4 +50,5 @@ enum ActivityType: string
     case InviteRevoked = 'invite.revoked';
     case MemberAdded = 'member.added';
     case MemberDeclined = 'member.declined';
+    case InvitationCancelled = 'invitation.cancelled';
 }
