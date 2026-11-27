@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\Auth\LoginController;
 use App\Http\Controllers\Api\V1\Auth\LogoutController;
 use App\Http\Controllers\Api\V1\Auth\RefreshController;
 use App\Http\Controllers\Api\V1\Auth\RegisterController;
+use App\Http\Controllers\Api\V1\Auth\ResendVerificationEmailController;
 use App\Http\Controllers\Api\V1\Auth\ResetPasswordController;
 use App\Http\Controllers\Api\V1\Auth\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
@@ -26,6 +27,14 @@ Route::post('/auth/login', LoginController::class)
 // keyed on IP would lock out everyone behind a shared NAT who clicks a link at the same time.
 Route::post('/auth/verify-email', VerifyEmailController::class)
     ->name('auth.verify-email');
+
+// Authenticated and NOT `verified`: an unverified user is the only one who needs it. Throttled
+// per user by request (1/minute and 6/hour) - every request that passes sends a real email, so
+// the request is the thing to count, as for forgot-password. Already-verified callers spend an
+// attempt too, which costs them nothing they need.
+Route::post('/auth/email/verification-notification', ResendVerificationEmailController::class)
+    ->middleware(['auth:sanctum', 'throttle:auth-verification-notification'])
+    ->name('auth.verification-notification');
 
 // Unauthenticated, deliberately: the whole point is that the access token has expired. The
 // refresh token is the credential, and replay detection is the protection.

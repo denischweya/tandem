@@ -128,6 +128,9 @@ it('accounts for every api/v1 route as Wave 1a, a Plan route, or a named exempti
         'get /invitations',
         'post /invitations/{plan}/accept',
         'post /invitations/{plan}/decline',
+        // Resending the caller's own verification email: names no Plan, acts only on the
+        // caller. Covered by tests/Feature/Auth/ResendVerificationEmailTest.php.
+        'post /auth/email/verification-notification',
     ];
 
     // The blind spot this closes: planRouteTable() only sees routes under /plans, so a route

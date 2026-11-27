@@ -64,7 +64,7 @@ uses(RefreshDatabase::class);
  * what it is for. tests/Feature/RateLimit/LimiterKeyHygieneTest.php is the gate on that
  * distinction.
  */
-it('throttles exactly twelve routes, and every limiter they name is registered', function (): void {
+it('throttles exactly thirteen routes, and every limiter they name is registered', function (): void {
     $router = app('router');
 
     // Route::getRoutes() returns the RouteCollection; the collection's own getRoutes() returns
@@ -155,6 +155,7 @@ it('throttles exactly twelve routes, and every limiter they name is registered',
     expect($throttled)->toBe([
         ['auth.forgot-password', 'api/v1/auth/forgot-password', 'auth-forgot-password'],
         ['auth.register', 'api/v1/auth/register', 'auth-register'],
+        ['auth.verification-notification', 'api/v1/auth/email/verification-notification', 'auth-verification-notification'],
         ['groups.members.store', 'api/v1/groups/{group}/members', 'groups-write'],
         ['groups.store', 'api/v1/groups', 'groups-write'],
         ['invites.preview', 'api/v1/invites/{token}', 'invite-lookup'],
@@ -165,7 +166,7 @@ it('throttles exactly twelve routes, and every limiter they name is registered',
         ['plans.messages.reactions.store', 'api/v1/plans/{plan}/messages/{message}/reactions', 'chat-react'],
         ['plans.messages.store', 'api/v1/plans/{plan}/messages', 'chat-send'],
         ['plans.store', 'api/v1/plans', 'plans-create'],
-    ], 'spec §8.2 and §13: twelve throttled routes in the whole API - seven from Waves 1a/2 and chat, the scheduling sub-project\'s busy-block sync and availability search, and the people-and-groups wave\'s three');
+    ], 'spec §8.2 and §13: thirteen throttled routes in the whole API - seven from Waves 1a/2 and chat, the scheduling sub-project\'s busy-block sync and availability search, the people-and-groups wave\'s three, and the launch-readiness verification-email resend');
 
     // A route may name a limiter nobody registered. Laravel's answer is
     // MissingRateLimiterException - "Rate limiter [<name>] is not defined." from
@@ -602,3 +603,38 @@ it('keys busy-blocks-sync and availability-search on the authenticated user, six
     'busy-blocks-sync' => ['busy-blocks-sync', '/api/v1/me/busy-blocks', 60],
     'availability-search' => ['availability-search', '/api/v1/plans/0199e2a0-7b1c-7000-8000-000000000001/availability-searches', 30],
 ]);
+
+it('returns two limits for auth-verification-notification: one a minute and six an hour, both by user', function (): void {
+    $user = User::factory()->unverified()->create();
+
+    $request = Request::create('/api/v1/auth/email/verification-notification', 'POST', server: ['REMOTE_ADDR' => '198.51.100.7']);
+    $request->setUserResolver(fn () => $user);
+
+    $closure = RateLimiter::limiter('auth-verification-notification');
+
+    if (! $closure instanceof Closure) {
+        throw new RuntimeException("No limiter is registered under the name 'auth-verification-notification'.");
+    }
+
+    $limits = $closure($request);
+
+    if (! is_array($limits) || count($limits) !== 2) {
+        throw new RuntimeException('The auth-verification-notification limiter did not return exactly two limits.');
+    }
+
+    [$perMinute, $perHour] = $limits;
+
+    if (! $perMinute instanceof Limit || ! $perHour instanceof Limit) {
+        throw new RuntimeException('The auth-verification-notification limiter returned something other than two Limit objects.');
+    }
+
+    // Keyed on the user, never the IP (198.51.100.7 appears in no assertion), and prefixed so
+    // the two buckets for one user cannot collide with each other.
+    expect($perMinute->key)->toBe('minute:'.$user->getAuthIdentifier());
+    expect($perMinute->maxAttempts)->toBe(1);
+    expect($perMinute->decaySeconds)->toBe(60);
+
+    expect($perHour->key)->toBe('hour:'.$user->getAuthIdentifier());
+    expect($perHour->maxAttempts)->toBe(6);
+    expect($perHour->decaySeconds)->toBe(3600, 'per HOUR - no exhaustion test inside one process can tell 3600 from 86400');
+});

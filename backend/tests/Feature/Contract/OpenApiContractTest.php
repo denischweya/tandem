@@ -275,6 +275,9 @@ it('declares every error status the application itself raises', function (): voi
         ['post', '/auth/register', '429'],
         // CredentialLifetimeTest: "holds the forgot-password throttle for the whole hour..."
         ['post', '/auth/forgot-password', '429'],
+        // ResendVerificationEmailTest: "limits resends to one per minute per user, with
+        // Retry-After" and "limits resends to six per hour per user"
+        ['post', '/auth/email/verification-notification', '429'],
         // GetPlanTest: "answers one byte-identical 404 for a non-member, an unknown Plan and a
         // malformed id"
         ['get', '/plans/{plan}', '404'],
@@ -717,8 +720,9 @@ it('wraps every success response in the data envelope', function (): void {
     // hand once the pair above is read directly off the thing it counts.
     // Scheduling adds six enveloped (two busy-block reads/writes, search, suggestions,
     // response, confirm) and one bodyless (cancel the event); people and groups add ten
-    // enveloped and four bodyless.
-    expect([$enveloped, $bodyless])->toBe([37, 15]);
+    // enveloped and four bodyless. The verification-email resend adds two bodyless (its 202
+    // and its 204).
+    expect([$enveloped, $bodyless])->toBe([37, 17]);
 });
 
 it('publishes both session expiries as date-time, not as a bare string', function (): void {
@@ -1053,6 +1057,10 @@ it('publishes the IANA note on registration timezone, and no other prose anywher
         // Deliberate, client-facing, added by #[Endpoint] rather than by a docblock.
         'paths./auth/verify-email.post.summary',
         'paths./auth/verify-email.post.description',
+        // Deliberate, client-facing, by #[Endpoint] for the same reason: the 202/204 split, the
+        // limits and "old links stay valid" are not deducible from a body-less operation.
+        'paths./auth/email/verification-notification.post.summary',
+        'paths./auth/email/verification-notification.post.description',
         // Deliberate, client-facing: see above.
         'components.schemas.RegisterRequest.properties.timezone.description',
         // Deliberate, client-facing: the same sentence as RegisterRequest.timezone, in the same
@@ -1219,6 +1227,10 @@ it('publishes the IANA note on registration timezone, and no other prose anywher
     expect($allProsePaths)->toEqualCanonicalizing([
         'paths./auth/verify-email.post.summary',
         'paths./auth/verify-email.post.description',
+        'paths./auth/email/verification-notification.post.summary',
+        'paths./auth/email/verification-notification.post.description',
+        'paths./auth/email/verification-notification.post.responses.204.description',
+        'paths./auth/email/verification-notification.post.responses.429.description',
         'components.schemas.RegisterRequest.properties.timezone.description',
         'components.schemas.CreatePlanRequest.properties.timezone.description',
         'info.description',

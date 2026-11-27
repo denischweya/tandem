@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Application\Auth\ResendEmailVerification;
 use App\Application\Groups\GroupRepository;
 use App\Application\People\PeopleRepository;
 use App\Application\Plans\InviteRepository;
@@ -102,6 +103,20 @@ class AppServiceProvider extends ServiceProvider
             $email = $request->input('email');
 
             return Limit::perHour(3)->by('email:'.EmailInput::normalize(is_string($email) ? $email : ''));
+        });
+
+        // Resending the verification email: 1 per minute and 6 per hour per user. Two limits
+        // from one named limiter (see plan-invites below for why that is simpler than two
+        // throttle: entries), prefixed so the buckets cannot collide. Counts requests, not
+        // outcomes: each one that passes sends a real email. The route sits behind
+        // auth:sanctum, so the 'unknown' fallback is not reachable over HTTP.
+        RateLimiter::for('auth-verification-notification', function (Request $request): array {
+            $user = $request->user()?->getAuthIdentifier() ?? 'unknown';
+
+            return [
+                Limit::perMinute(1)->by('minute:'.$user),
+                Limit::perHour(6)->by('hour:'.$user),
+            ];
         });
 
         // §13.1: 30 per hour per user, counting requests rather than outcomes - creating thirty
@@ -256,7 +271,10 @@ class AppServiceProvider extends ServiceProvider
         });
 
         $this->app->resolving(OutboxHandlers::class, function (OutboxHandlers $handlers): void {
-            $handlers->register('user.registered', function (array $payload): void {
+            // One sender for both verification events: the email a new account gets and the one
+            // POST /auth/email/verification-notification queues are the same email with a fresh
+            // link. $skipIfVerified is the only difference - see the resend registration below.
+            $sendVerification = function (array $payload, bool $skipIfVerified): void {
                 // The payload is decoded JSON, so every value is mixed. A user_id that is not
                 // a string is a malformed event, not something to look up - and passing an
                 // array to find() would return a Collection rather than one model.
@@ -273,11 +291,22 @@ class AppServiceProvider extends ServiceProvider
                     return;
                 }
 
+                if ($skipIfVerified && $user->email_verified_at !== null) {
+                    return;
+                }
+
                 Mail::to($user->email)->send(new VerifyEmailMail(
                     $user->profile->display_name,
                     app(EmailVerificationLink::class)->for($user),
                 ));
-            });
+            };
+
+            $handlers->register('user.registered', fn (array $payload) => $sendVerification($payload, false));
+
+            // A resend skips an address verified between the request and the dispatch (another
+            // tab clicked the first link): mailing a link for an already confirmed address
+            // would only confuse. user.registered keeps its original behaviour unchanged.
+            $handlers->register(ResendEmailVerification::EVENT_TYPE, fn (array $payload) => $sendVerification($payload, true));
 
             $handlers->register('password.reset_requested', function (array $payload): void {
                 $userId = $payload['user_id'] ?? null;
