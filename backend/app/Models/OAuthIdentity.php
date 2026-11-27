@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property string $provider
  * @property string $subject
  * @property string|null $email
+ * @property string|null $provider_refresh_token
  * @property Carbon|null $last_used_at
  * @property Carbon $created_at
  * @property Carbon $updated_at
@@ -32,9 +33,15 @@ final class OAuthIdentity extends Model
 
     protected $guarded = [];
 
+    /** Never serialised: it is a revocable credential for the user's Apple account. */
+    protected $hidden = ['provider_refresh_token'];
+
     protected function casts(): array
     {
-        return ['last_used_at' => 'datetime'];
+        return [
+            'last_used_at' => 'datetime',
+            'provider_refresh_token' => 'encrypted',
+        ];
     }
 
     /** @return BelongsTo<User, $this> */

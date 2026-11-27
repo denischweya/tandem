@@ -28,6 +28,12 @@ return new class extends Migration
             // The address the provider last asserted, kept for display on the linked-accounts
             // screen. Not used for lookup: identity lookup is by (provider, subject) only.
             $table->string('email')->nullable();
+            // Apple only: the refresh token from exchanging the app's one-time authorization
+            // code, kept solely so account deletion and unlinking can REVOKE the user's Apple
+            // authorization (App Store Review Guideline 5.1.1(v)). Encrypted at rest by the
+            // model's `encrypted` cast, so `text`: the ciphertext is longer than the token.
+            // Null for Google, and for Apple when the exchange is not configured.
+            $table->text('provider_refresh_token')->nullable();
             $table->timestampTz('last_used_at', 6)->nullable();
             $table->timestampsTz(6);
 
