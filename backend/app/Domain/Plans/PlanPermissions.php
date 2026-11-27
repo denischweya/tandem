@@ -145,11 +145,15 @@ final class PlanPermissions
                 MemberRole::Owner, MemberRole::Admin, MemberRole::Member => true,
             },
 
-            // Member's row, inherited upward. PROVISIONAL: blueprint section 9 says "if
-            // permitted" and no column holds that condition yet - encoded here as role-gated
-            // only, and the Events cycle adds the condition together with plan_events.
+            // Blueprint section 9's "create events if permitted", resolved by the scheduling
+            // sub-project together with plan_events (as the previous PROVISIONAL note here said
+            // it would be): the permission is the organiser role. ADR 0008 makes confirming a
+            // time an organiser's explicit act, and running an availability search replaces the
+            // suggestion list every member sees - so Owner and Admin, not Member. Members still
+            // take part through SuggestTimes (responding to suggestions).
             Capability::CreateEvent => match ($role) {
-                MemberRole::Owner, MemberRole::Admin, MemberRole::Member => true,
+                MemberRole::Owner, MemberRole::Admin => true,
+                MemberRole::Member => false,
             },
 
             // Member's row, inherited upward. Deferred to the Events cycle.

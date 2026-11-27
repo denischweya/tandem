@@ -21,6 +21,8 @@ final readonly class RecordActivity
 
     public const SUBJECT_INVITE = 'PlanInvite';
 
+    public const SUBJECT_EVENT = 'PlanEvent';
+
     public function __construct(private Clock $clock) {}
 
     /**
@@ -149,6 +151,11 @@ final readonly class RecordActivity
             ActivityType::MemberInvited => [self::SUBJECT_INVITE, ['channel', 'role']],
 
             ActivityType::InviteRevoked => [self::SUBJECT_INVITE, []],
+
+            ActivityType::EventConfirmed,
+            ActivityType::EventRescheduled => [self::SUBJECT_EVENT, ['starts_at', 'ends_at']],
+
+            ActivityType::EventCancelled => [self::SUBJECT_EVENT, []],
         };
     }
 }

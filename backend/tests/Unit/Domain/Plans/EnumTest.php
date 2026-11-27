@@ -34,7 +34,7 @@ it('matches blueprint section 8 visibility exactly, with no public option', func
 });
 
 it('matches spec section 11.1 activity types exactly', function (): void {
-    // Nine cases and no tenth without a decision. There is deliberately no `plan.deleted`: a
+    // Twelve cases and no thirteenth without a decision. There is deliberately no `plan.deleted`: a
     // hard delete CASCADEs plan_activity away, so there is no row left for it to live on.
     // `plan.created` is already the literal PlanActivityFactory seeds, so the first value here
     // is pinned against something the suite already writes rather than against itself.
@@ -49,6 +49,11 @@ it('matches spec section 11.1 activity types exactly', function (): void {
             'member.removed',
             'member.role_changed',
             'invite.revoked',
+            // The scheduling sub-project's three, each written by its own use case:
+            // ConfirmSuggestion (confirmed / rescheduled) and CancelPlanEvent.
+            'event.confirmed',
+            'event.rescheduled',
+            'event.cancelled',
         ]);
 });
 

@@ -42,4 +42,7 @@ enum ActivityType: string
     case MemberRemoved = 'member.removed';
     case MemberRoleChanged = 'member.role_changed';
     case InviteRevoked = 'invite.revoked';
+    case EventConfirmed = 'event.confirmed';
+    case EventRescheduled = 'event.rescheduled';
+    case EventCancelled = 'event.cancelled';
 }

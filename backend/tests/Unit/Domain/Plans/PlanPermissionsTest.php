@@ -34,9 +34,9 @@ it('matches blueprint section 9 permission matrix exactly, across all three role
     // One row per (Capability, MemberRole) pair, 16 x 3 = 48, in Capability::cases() order.
     // true where the matrix's column for that role (or a stronger one, under the owner
     // contains admin contains member decision) lists the row, false everywhere else.
-    // PROVISIONAL: CreateEvent is pinned role-gated-only here - blueprint section 9 says "if
-    // permitted" and no column holds that condition yet; the Events cycle adds it together
-    // with plan_events.
+    // CreateEvent: blueprint section 9's "create events if permitted" was PROVISIONAL here
+    // until plan_events existed; the scheduling sub-project resolved "permitted" as the
+    // organiser role (Owner/Admin), see PlanPermissions::allows().
     $matrix = [
         [Capability::EditPlan, MemberRole::Owner, true],
         [Capability::EditPlan, MemberRole::Admin, true],
@@ -82,7 +82,7 @@ it('matches blueprint section 9 permission matrix exactly, across all three role
         [Capability::CompleteAssignedTasks, MemberRole::Member, true],
         [Capability::CreateEvent, MemberRole::Owner, true],
         [Capability::CreateEvent, MemberRole::Admin, true],
-        [Capability::CreateEvent, MemberRole::Member, true],
+        [Capability::CreateEvent, MemberRole::Member, false],
         [Capability::SuggestTimes, MemberRole::Owner, true],
         [Capability::SuggestTimes, MemberRole::Admin, true],
         [Capability::SuggestTimes, MemberRole::Member, true],
@@ -152,10 +152,11 @@ it('is additive, not exclusive - Owner never loses what Admin has, and Admin nev
     }
 });
 
-it('pins CreateEvent as role-gated only - PROVISIONAL, blueprint section 9 says "if permitted" and no column holds the condition; the Events cycle adds it with plan_events', function (): void {
+it('resolves CreateEvent\'s "if permitted" as the organiser role - Owner and Admin confirm times, a Member responds', function (): void {
     expect(PlanPermissions::allows(MemberRole::Owner, Capability::CreateEvent))->toBeTrue();
     expect(PlanPermissions::allows(MemberRole::Admin, Capability::CreateEvent))->toBeTrue();
-    expect(PlanPermissions::allows(MemberRole::Member, Capability::CreateEvent))->toBeTrue();
+    expect(PlanPermissions::allows(MemberRole::Member, Capability::CreateEvent))->toBeFalse();
+    expect(PlanPermissions::allows(MemberRole::Member, Capability::SuggestTimes))->toBeTrue();
 });
 
 it('matches blueprint section 3 point 3 - an admin may remove a member, only the owner may remove an admin, nobody removes the owner', function (): void {

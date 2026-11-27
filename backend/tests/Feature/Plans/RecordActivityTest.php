@@ -276,6 +276,11 @@ it('writes a row for every one of the nine types, with the shape section 11.1 gi
         'member.removed' => [RecordActivity::SUBJECT_USER, $actor->id, []],
         'member.role_changed' => [RecordActivity::SUBJECT_USER, $actor->id, ['from' => 'member', 'to' => 'admin']],
         'invite.revoked' => [RecordActivity::SUBJECT_INVITE, $plan->id, []],
+        // The scheduling sub-project's three event rows. $plan->id stands in for a
+        // plan_events.id for the same reason it stands in for an invite id above.
+        'event.confirmed' => [RecordActivity::SUBJECT_EVENT, $plan->id, ['starts_at' => '2026-12-05T18:00:00.000+00:00', 'ends_at' => '2026-12-05T20:00:00.000+00:00']],
+        'event.rescheduled' => [RecordActivity::SUBJECT_EVENT, $plan->id, ['starts_at' => '2026-12-06T18:00:00.000+00:00', 'ends_at' => '2026-12-06T20:00:00.000+00:00']],
+        'event.cancelled' => [RecordActivity::SUBJECT_EVENT, $plan->id, []],
     ];
 
     expect(array_map(fn (ActivityType $type) => $type->value, ActivityType::cases()))
@@ -287,10 +292,13 @@ it('writes a row for every one of the nine types, with the shape section 11.1 gi
         $record->execute($plan->id, $actor->id, $type, $subjectType, $subjectId, $metadata);
     }
 
-    assertDatabaseCount('plan_activity', 9);
+    assertDatabaseCount('plan_activity', 12);
 
     expect(PlanActivity::query()->orderBy('activity_type')->pluck('activity_type')->all())
         ->toBe([
+            'event.cancelled',
+            'event.confirmed',
+            'event.rescheduled',
             'invite.revoked',
             'member.invited',
             'member.joined',
@@ -314,6 +322,9 @@ it('writes a row for every one of the nine types, with the shape section 11.1 gi
     // rather than claiming away, though it does not weaken the independence this pin is for.
     expect(PlanActivity::query()->orderBy('activity_type')->pluck('subject_type', 'activity_type')->all())
         ->toBe([
+            'event.cancelled' => 'PlanEvent',
+            'event.confirmed' => 'PlanEvent',
+            'event.rescheduled' => 'PlanEvent',
             'invite.revoked' => 'PlanInvite',
             'member.invited' => 'PlanInvite',
             'member.joined' => 'User',
