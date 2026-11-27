@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\Api\V1\Auth\ForgotPasswordController;
 use App\Http\Controllers\Api\V1\Auth\LoginController;
 use App\Http\Controllers\Api\V1\Auth\LogoutController;
+use App\Http\Controllers\Api\V1\Auth\OAuthSignInController;
 use App\Http\Controllers\Api\V1\Auth\RefreshController;
 use App\Http\Controllers\Api\V1\Auth\RegisterController;
 use App\Http\Controllers\Api\V1\Auth\ResendVerificationEmailController;
@@ -55,3 +56,12 @@ Route::post('/auth/forgot-password', ForgotPasswordController::class)
 // password after a typo, not an attacker - who is already rate-limited at issuance.
 Route::post('/auth/reset-password', ResetPasswordController::class)
     ->name('auth.reset-password');
+
+// Sign in with Google / Apple (blueprint §66, ADR 0008). {provider} binds to the OAuthProvider
+// enum, so anything but apple|google is a 404 before the controller runs.
+//
+// No throttle middleware, for login's reason above: blueprint §92 limits OAuth, and like
+// login it counts REFUSED attempts, which only the use case can see - OAuthRateLimiter is
+// applied from inside OAuthSignIn::execute().
+Route::post('/auth/oauth/{provider}', OAuthSignInController::class)
+    ->name('auth.oauth');

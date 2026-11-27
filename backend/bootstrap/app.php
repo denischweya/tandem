@@ -3,6 +3,12 @@
 use App\Application\Auth\InvalidCredentials;
 use App\Application\Auth\InvalidPasswordResetToken;
 use App\Application\Auth\InvalidRefreshToken;
+use App\Application\Auth\LastSignInMethod;
+use App\Application\Auth\OAuthAccountUnavailable;
+use App\Application\Auth\OAuthEmailMissing;
+use App\Application\Auth\OAuthEmailNotVerified;
+use App\Application\Auth\OAuthIdentityNotLinked;
+use App\Application\Auth\UnknownOAuthProvider;
 use App\Application\Groups\GroupLimitReached;
 use App\Application\Groups\GroupMemberNotFound;
 use App\Application\Groups\GroupNotFound;
@@ -21,6 +27,8 @@ use App\Application\Plans\PlanNotVisible;
 use App\Application\Scheduling\AvailabilitySuggestionNotFound;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Middleware\ForceJsonResponses;
+use App\Infrastructure\Auth\OAuth\InvalidIdToken;
+use App\Infrastructure\Auth\OAuth\OAuthProviderUnavailable;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -143,6 +151,19 @@ return Application::configure(basePath: dirname(__DIR__))
             GroupMemberNotFound::class,
             InvitationNotFound::class,
             GroupLimitReached::class,
+            // OAuth sign-in refusals (ADR 0008): an expired or replayed ID token, an
+            // unverified-email collision, a closed account's address, a provider with no email,
+            // an unlink that would lock the account out, an unlink of a provider never linked.
+            // Expected control flow on a public auth surface, the same argument as
+            // InvalidCredentials. OAuthSignIn writes its own info-level line for a refused
+            // token, with the reason and without the token.
+            InvalidIdToken::class,
+            OAuthEmailNotVerified::class,
+            OAuthAccountUnavailable::class,
+            OAuthEmailMissing::class,
+            LastSignInMethod::class,
+            OAuthIdentityNotLinked::class,
+            UnknownOAuthProvider::class,
         ]);
 
         $exceptions->render(fn (InvalidCredentials $e) => new JsonResponse(
@@ -288,6 +309,55 @@ return Application::configure(basePath: dirname(__DIR__))
         // authorship check, not a role check, so AuthorizationException's pretty-printed
         // "This action is unauthorized." would be indistinguishable from a role refusal the
         // role matrix already owns. Left reportable - see NotMessageAuthor's own docblock.
+        // OAuth sign-in (ADR 0008). Every body carries a machine-readable `code` beside the
+        // message, so a client can choose its own words without matching on prose. One body for
+        // every refused token - which check failed is logged, never returned (see
+        // InvalidIdToken). Encoded compactly, like every closure above.
+        $exceptions->render(fn (InvalidIdToken $e) => new JsonResponse(
+            ['message' => 'The sign-in could not be verified. Please try again.', 'code' => 'oauth_token_invalid'],
+            401,
+        ));
+
+        // 409: the request is well formed and the token genuine, but linking would break ADR
+        // 0008's strict rule. The message names the way forward without confirming more than
+        // the provider's own token already told the caller.
+        $exceptions->render(fn (OAuthEmailNotVerified $e) => new JsonResponse(
+            ['message' => 'An account already uses this email address. Sign in with your password, then link this provider from your settings.', 'code' => 'oauth_email_unverified'],
+            409,
+        ));
+
+        $exceptions->render(fn (OAuthAccountUnavailable $e) => new JsonResponse(
+            ['message' => 'This email address belongs to an account that cannot be signed in to right now.', 'code' => 'oauth_account_unavailable'],
+            409,
+        ));
+
+        $exceptions->render(fn (OAuthEmailMissing $e) => new JsonResponse(
+            ['message' => 'The provider did not share an email address, so no account could be found or created.', 'code' => 'oauth_email_missing'],
+            422,
+        ));
+
+        // 503 and reportable on purpose (no dontReport entry): a provider that is unconfigured
+        // or whose keys cannot be fetched is an operational problem someone should see.
+        $exceptions->render(fn (OAuthProviderUnavailable $e) => new JsonResponse(
+            ['message' => 'This sign-in option is not available right now.', 'code' => 'oauth_provider_unavailable'],
+            503,
+        ));
+
+        $exceptions->render(fn (LastSignInMethod $e) => new JsonResponse(
+            ['message' => 'This is the only way to sign in to your account. Set a password or link another account first.', 'code' => 'oauth_last_sign_in_method'],
+            409,
+        ));
+
+        $exceptions->render(fn (UnknownOAuthProvider $e) => new JsonResponse(
+            ['message' => 'This sign-in provider is not supported.'],
+            404,
+        ));
+
+        $exceptions->render(fn (OAuthIdentityNotLinked $e) => new JsonResponse(
+            ['message' => 'That account is not linked.'],
+            404,
+        ));
+
         $exceptions->render(fn (NotMessageAuthor $e) => new JsonResponse(
             ['message' => 'You can only edit or delete your own messages.'],
             403,
