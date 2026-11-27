@@ -356,6 +356,54 @@ export interface paths {
         patch: operations["me.update"];
         trace?: never;
     };
+    "/me/identities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["me.identities.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/identities/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["me.identities.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/oauth/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["auth.oauth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/plans/{plan}/invitations": {
         parameters: {
             query?: never;
@@ -797,6 +845,27 @@ export interface components {
             /** Format: email */
             email: string;
             password: string;
+            install_id?: string;
+            /** @enum {string} */
+            platform?: "ios" | "android" | "web";
+        };
+        /** OAuthIdentityResource */
+        OAuthIdentityResource: {
+            provider: string;
+            email: string | null;
+            /** Format: date-time */
+            linked_at: string;
+            can_unlink: boolean;
+        };
+        /** OAuthSignInRequest */
+        OAuthSignInRequest: {
+            id_token: string;
+            nonce?: string;
+            given_name?: string | null;
+            family_name?: string | null;
+            /** @description An IANA time zone identifier, used only if this sign-in creates the account. */
+            timezone?: string;
+            locale?: string;
             install_id?: string;
             /** @enum {string} */
             platform?: "ios" | "android" | "web";
@@ -2586,6 +2655,174 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "me.identities.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `OAuthIdentityResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["OAuthIdentityResource"][];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "me.identities.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description No identity from this provider is linked to the account. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            /** @description This is the account's only way to sign in: no password is set and no other provider is linked (`code`: `oauth_last_sign_in_method`). Set a password through forgot-password, or link another provider, first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        code: string;
+                    };
+                };
+            };
+        };
+    };
+    "auth.oauth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OAuthSignInRequest"];
+            };
+        };
+        responses: {
+            /** @description `SessionResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SessionResource"];
+                    };
+                };
+            };
+            /** @description The ID token was refused (bad signature, wrong audience or issuer, expired, nonce mismatch), or the account it belongs to is suspended. `code` is `oauth_token_invalid` for a refused token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        code?: string;
+                    };
+                };
+            };
+            /** @description The provider is not one this API supports (`apple` or `google`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            /** @description The provider's email matches an existing account but the provider does not say the email is verified (`code`: `oauth_email_unverified`), or it belongs to an account that is deleted or suspended (`code`: `oauth_account_unavailable`). No account is linked or created. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        code: string;
+                    };
+                };
+            };
+            /** @description Validation failed, or the provider gave no email for an identity that is not linked yet (`code`: `oauth_email_missing`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        code?: string;
+                        errors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Too many refused OAuth sign-ins from this IP address: 10 per 15 minutes. Only refusals are counted. Carries Retry-After. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            /** @description This provider is not configured on this server, or its signing keys could not be fetched (`code`: `oauth_provider_unavailable`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        code: string;
+                    };
+                };
+            };
         };
     };
     "plans.invitations.index": {
