@@ -4932,6 +4932,10 @@
                             "android",
                             "web"
                         ]
+                    },
+                    "authorization_code": {
+                        "type": "string",
+                        "maxLength": 2048
                     }
                 },
                 "required": [
