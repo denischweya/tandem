@@ -75,3 +75,12 @@ export {
   AddGroupMembersRequestSchema,
   AddPlanMembersRequestSchema,
 } from './validation/people';
+export {
+  OAuthProviderSchema,
+  OAuthSignInRequestSchema,
+  OAuthIdentityResourceSchema,
+  OAuthIdentityListSchema,
+  OAuthErrorSchema,
+  OAUTH_ERROR_CODES,
+} from './validation/oauth';
+export type { OAuthProvider, OAuthErrorCode } from './validation/oauth';
