@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { paths } from '../types/api';
 
 import type { Equivalent, Expect, WireEquivalent } from './assignability';
+import { PlanEventResourceSchema } from './scheduling';
 
 /**
  * Hand-written parsers for the Plans surface, each proved against the generated contract.
@@ -111,6 +112,8 @@ export const PlanResourceSchema = z.object({
   archived_at: apiTimestamp.nullable(),
   created_at: apiTimestamp,
   updated_at: apiTimestamp,
+  // The Plan's confirmed event, or null - see scheduling.ts.
+  event: PlanEventResourceSchema.nullable(),
 });
 
 export type _PlanResourceAcceptsShowResponse = Expect<
