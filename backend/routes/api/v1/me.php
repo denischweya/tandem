@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\MeController;
+use App\Http\Controllers\Api\V1\OAuthIdentityController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth:sanctum')->group(function (): void {
@@ -15,4 +16,11 @@ Route::middleware('auth:sanctum')->group(function (): void {
     // likely to want deleting. Gating this on verification would make the guideline
     // unsatisfiable for the accounts it matters most for.
     Route::delete('/me', [MeController::class, 'destroy'])->name('me.destroy');
+
+    // Linked Google/Apple accounts (ADR 0008). Not behind `verified`, for DELETE /me's reason:
+    // managing how you sign in to your own account acts on nobody else. Not throttled: an
+    // authenticated read or delete of one's own rows has no abuse shape worth a bucket.
+    Route::get('/me/identities', [OAuthIdentityController::class, 'index'])->name('me.identities.index');
+    Route::delete('/me/identities/{provider}', [OAuthIdentityController::class, 'destroy'])
+        ->name('me.identities.destroy');
 });
