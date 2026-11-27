@@ -276,36 +276,21 @@ it('lets a verified owner through all four', function (): void {
     withToken($access)->deleteJson("/api/v1/plans/{$plan->id}")->assertNoContent();
 });
 
-it('refuses an unverified write for a non-JSON client too, as a 500 - a recorded defect', function (): void {
+it('refuses an unverified write for a non-JSON client too, with the same 403', function (): void {
     $owner = userWithPassword(attributes: ['email_verified_at' => null]);
 
     [, , $access] = signIn($owner);
 
     // Accept: */* is curl's default and the shape of every non-browser client that forgets the
-    // header. EnsureEmailIsVerified reads $request->expectsJson() DIRECTLY, and expectsJson() is
-    // a property of the ACCEPT HEADER - not of bootstrap/app.php's shouldRenderJsonWhen callback,
-    // which governs only the FORMAT the handler renders. That is why the body below is
-    // JSON-shaped while the status is not 403: with a non-JSON Accept the middleware takes its
-    // redirect branch, and URL::route('verification.notice') throws RouteNotFoundException
-    // because routes/web.php is deliberately empty. Measured by probe: expectsJson() is false
-    // for */*, false for no Accept header, false for text/html, and true only for
-    // application/json, and Route::has('verification.notice') is false.
-    //
-    // Asserted rather than left undiscovered, and asserted as a TRIPWIRE: the refusal itself
-    // still holds - nothing is written, which is the security-relevant half - but the status is
-    // wrong, and this case goes red the day someone fixes it. Whoever does: the fix is a
-    // force-JSON middleware on the api group or a named verification.notice route, both outside
-    // Wave 2's scope, and then this assertion becomes assertForbidden() with
-    // {"message":"Your email address is not verified."}.
-    //
-    // The alias registration for `verified` in bootstrap/app.php carries a comment claiming
-    // "every request under api/* is forced to JSON by the shouldRenderJsonWhen callback below" -
-    // that claim is factually wrong for exactly this reason: shouldRenderJsonWhen governs only
-    // how the HANDLER renders an exception it decides to render, never what expectsJson() itself
-    // returns, and EnsureEmailIsVerified never consults shouldRenderJsonWhen at all.
+    // header. EnsureEmailIsVerified reads $request->expectsJson() DIRECTLY, and with a non-JSON
+    // Accept it used to take its redirect branch, where URL::route('verification.notice') threw
+    // RouteNotFoundException - a 500 this case recorded as a tripwire. ForceJsonResponses now
+    // makes every api/* request ask for JSON before any middleware consults expectsJson(), so
+    // the status and body are exactly the JSON client's. See tests/Feature/Http/ApiJsonRenderingTest.php.
     withToken($access)
         ->post('/api/v1/plans', ['title' => 'Dinner', 'timezone' => 'Europe/London'], ['Accept' => '*/*'])
-        ->assertStatus(500);
+        ->assertForbidden()
+        ->assertJsonPath('message', 'Your email address is not verified.');
 
     expect(Plan::query()->count())
         ->toBe(0, 'the gate must refuse before CreatePlan runs, whatever the Accept header says');

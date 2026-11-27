@@ -19,6 +19,7 @@ use App\Application\Plans\PlanNotEditable;
 use App\Application\Plans\PlanNotInvitable;
 use App\Application\Plans\PlanNotVisible;
 use App\Application\Scheduling\AvailabilitySuggestionNotFound;
+use App\Http\Middleware\ForceJsonResponses;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -54,8 +55,13 @@ return Application::configure(basePath: dirname(__DIR__))
         // Registered as an alias so a route can declare `verified`. Laravel's
         // EnsureEmailIsVerified redirects to a named route for web requests; for a JSON
         // request it aborts 403, which is the only path this API takes - every request under
-        // api/* is forced to JSON by the shouldRenderJsonWhen callback below.
+        // api/* is forced to ask for JSON by ForceJsonResponses, registered just below.
         $middleware->alias(['verified' => EnsureEmailIsVerified::class]);
+
+        // Every api/* request is treated as asking for JSON, whatever its Accept header says -
+        // see the middleware's docblock for the two 500s this closes. Prepended so it runs
+        // before anything else in the global stack can consult expectsJson().
+        $middleware->prepend(ForceJsonResponses::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
