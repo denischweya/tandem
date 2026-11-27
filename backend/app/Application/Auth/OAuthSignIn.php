@@ -10,6 +10,7 @@ use App\Domain\Auth\OAuthProvider;
 use App\Domain\Shared\Clock;
 use App\Domain\Users\DisplayName;
 use App\Infrastructure\Auth\AccessTokenRevoker;
+use App\Infrastructure\Auth\OAuth\AppleTokenClient;
 use App\Infrastructure\Auth\OAuth\IdTokenVerifier;
 use App\Infrastructure\Auth\OAuth\InvalidIdToken;
 use App\Infrastructure\Auth\OAuth\VerifiedIdToken;
@@ -51,6 +52,7 @@ final readonly class OAuthSignIn
         private AccessTokenRevoker $accessTokens,
         private OutboxWriter $outbox,
         private Clock $clock,
+        private AppleTokenClient $apple,
     ) {}
 
     public function execute(
@@ -60,6 +62,7 @@ final readonly class OAuthSignIn
         OAuthProfileHints $hints,
         ?DeviceDescriptor $descriptor,
         string $ip,
+        ?string $authorizationCode = null,
     ): Session {
         $this->rateLimiter->ensureNotExceeded($ip);
 
@@ -83,7 +86,39 @@ final readonly class OAuthSignIn
             throw $e;
         }
 
+        if ($provider === OAuthProvider::Apple && $authorizationCode !== null) {
+            $this->keepAppleRefreshToken($token, $authorizationCode);
+        }
+
         return $this->issueSession->execute($user, $descriptor);
+    }
+
+    /**
+     * Exchanges Apple's authorization code for the refresh token account deletion will revoke
+     * (App Store Review Guideline 5.1.1(v)). Outside the sign-in transaction, because it is an
+     * HTTP call, and best-effort: AppleTokenClient returns null when unconfigured or on any
+     * failure, and the sign-in goes ahead regardless.
+     *
+     * Only when the identity holds no token yet. Revoking any one refresh token revokes the
+     * user's whole authorization of the app, so one is enough, and a returning user's sign-in
+     * does not pay for a round trip to Apple every time.
+     */
+    private function keepAppleRefreshToken(VerifiedIdToken $token, string $authorizationCode): void
+    {
+        $identity = OAuthIdentity::query()
+            ->where('provider', OAuthProvider::Apple->value)
+            ->where('subject', $token->subject)
+            ->first();
+
+        if ($identity === null || $identity->provider_refresh_token !== null) {
+            return;
+        }
+
+        $refreshToken = $this->apple->exchange($authorizationCode, $token->subject);
+
+        if ($refreshToken !== null) {
+            $identity->forceFill(['provider_refresh_token' => $refreshToken])->save();
+        }
     }
 
     private function resolveUser(VerifiedIdToken $token, OAuthProfileHints $hints): User

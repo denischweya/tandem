@@ -9,10 +9,12 @@ use App\Domain\Plans\MemberStatus;
 use App\Domain\Plans\PlanStatus;
 use App\Domain\Shared\Clock;
 use App\Infrastructure\Auth\AccessTokenRevoker;
+use App\Infrastructure\Auth\OAuth\RevokeAppleRefreshToken;
 use App\Infrastructure\Outbox\OutboxWriter;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\ManualBusyBlock;
+use App\Models\OAuthIdentity;
 use App\Models\Plan;
 use App\Models\PlanActivity;
 use App\Models\PlanInvite;
@@ -186,15 +188,13 @@ final readonly class DeleteAccount
             // not be reachable through Google or Apple during its grace window, and a later
             // sign-in with the same provider account must not find a link to it.
             //
-            // TODO(apple-revocation): App Store Review Guideline 5.1.1(v) expects an app offering
-            // Sign in with Apple to REVOKE the user's Apple tokens on account deletion
-            // (POST https://appleid.apple.com/auth/revoke). That call needs an Apple refresh or
-            // access token, which only the authorization-code exchange (POST /auth/token) yields,
-            // and both calls need a client_secret JWT signed ES256 with a Sign in with Apple .p8
-            // key (Team ID, Key ID, client_id). Tandem verifies the native ID token only and keeps
-            // no Apple token, so there is nothing to revoke yet. To close this: have the app send
-            // Apple's one-time authorizationCode with the sign-in, exchange it here and store the
-            // refresh token encrypted on the identity, then revoke it at this step.
+            // Apple identities holding a refresh token also get the user's Apple authorization
+            // revoked (App Store Review Guideline 5.1.1(v)), queued after commit so a deletion
+            // never waits on Apple or fails because of it; the job retries and logs.
+            $user->oauthIdentities()
+                ->whereNotNull('provider_refresh_token')
+                ->get()
+                ->each(fn (OAuthIdentity $identity) => RevokeAppleRefreshToken::dispatchFor($identity, 'account_deleted'));
             $user->oauthIdentities()->delete();
 
             // Step 5. A soft delete: users.deleted_at exists so the day-30 purge

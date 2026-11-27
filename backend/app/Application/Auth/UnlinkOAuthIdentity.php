@@ -6,6 +6,7 @@ namespace App\Application\Auth;
 
 use App\Domain\Auth\OAuthLinkPolicy;
 use App\Domain\Auth\OAuthProvider;
+use App\Infrastructure\Auth\OAuth\RevokeAppleRefreshToken;
 use App\Infrastructure\Auth\UnusablePasswordHash;
 use App\Models\OAuthIdentity;
 use App\Models\User;
@@ -41,6 +42,12 @@ final readonly class UnlinkOAuthIdentity
             }
 
             $identity->delete();
+
+            // Unlinking Apple also ends the user's Apple authorization of the app, so the
+            // next "Continue with Apple" asks again (App Store Review Guideline 5.1.1(v)).
+            // Queued after commit: a rolled-back unlink must not revoke, and Apple being slow
+            // or down must not fail the unlink.
+            RevokeAppleRefreshToken::dispatchFor($identity, 'unlink');
         });
     }
 }

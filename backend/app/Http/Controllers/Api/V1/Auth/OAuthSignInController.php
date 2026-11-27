@@ -37,6 +37,7 @@ final class OAuthSignInController
         $timezone = $request->string('timezone')->toString();
         $locale = $request->string('locale')->toString();
         $nonce = $request->string('nonce')->toString();
+        $authorizationCode = $request->string('authorization_code')->toString();
 
         $session = $signIn->execute(
             OAuthProvider::tryFrom($provider) ?? throw new UnknownOAuthProvider,
@@ -50,6 +51,7 @@ final class OAuthSignInController
             ),
             $installId === '' ? null : new DeviceDescriptor($installId, $request->string('platform', 'web')->toString()),
             $request->ip() ?? 'unknown',
+            $authorizationCode === '' ? null : $authorizationCode,
         );
 
         return SessionResource::make($session);
