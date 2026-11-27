@@ -14,6 +14,7 @@ use App\Application\Plans\PlanMessageNotFound;
 use App\Application\Plans\PlanNotEditable;
 use App\Application\Plans\PlanNotInvitable;
 use App\Application\Plans\PlanNotVisible;
+use App\Application\Scheduling\AvailabilitySuggestionNotFound;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -40,6 +41,7 @@ return Application::configure(basePath: dirname(__DIR__))
                     require __DIR__.'/../routes/api/v1/plans.php';
                     require __DIR__.'/../routes/api/v1/invites.php';
                     require __DIR__.'/../routes/api/v1/messages.php';
+                    require __DIR__.'/../routes/api/v1/scheduling.php';
                 });
         },
     )
@@ -110,6 +112,9 @@ return Application::configure(basePath: dirname(__DIR__))
             // Plan than the one named in the route - a client acting on stale chat state,
             // same argument as PlanMemberNotFound and PlanInviteNotFound above.
             PlanMessageNotFound::class,
+            // A malformed, unknown, other-Plan or superseded {suggestion} - a client acting on a
+            // stale suggestion list, same argument as PlanMessageNotFound above.
+            AvailabilitySuggestionNotFound::class,
         ]);
 
         $exceptions->render(fn (InvalidCredentials $e) => new JsonResponse(
@@ -240,6 +245,14 @@ return Application::configure(basePath: dirname(__DIR__))
         // closure above it, for the same reason: Laravel's own handler pretty-prints.
         $exceptions->render(fn (PlanMessageNotFound $e) => new JsonResponse(
             ['message' => 'That message is no longer available.'],
+            404,
+        ));
+
+        // One body for a malformed {suggestion}, an unknown one, one of another Plan and one from
+        // a search a newer search has replaced - see AvailabilitySuggestionNotFound. Compact,
+        // like every closure above.
+        $exceptions->render(fn (AvailabilitySuggestionNotFound $e) => new JsonResponse(
+            ['message' => 'That suggestion is no longer available.'],
             404,
         ));
 

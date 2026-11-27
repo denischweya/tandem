@@ -9,6 +9,8 @@ use App\Infrastructure\Auth\EmailVerificationLink;
 use App\Infrastructure\Auth\PlanInviteTokens;
 use App\Infrastructure\Notifications\Mail\ResetPasswordMail;
 use App\Infrastructure\Outbox\OutboxDispatcher;
+use App\Models\AvailabilitySearch;
+use App\Models\AvailabilitySuggestion;
 use App\Models\Plan;
 use App\Models\PlanInvite;
 use App\Models\PlanMember;
@@ -17,6 +19,7 @@ use App\Models\User;
 use Illuminate\Contracts\Translation\Translator;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route as RoutingRoute;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -675,6 +678,17 @@ function planRoutePayloads(): array
         'delete /plans/{plan}/messages/{message}' => [],
         'post /plans/{plan}/messages/{message}/reactions' => ['reaction' => '👍'],
         'delete /plans/{plan}/messages/{message}/reactions/{reaction}' => [],
+        // Scheduling. A two-day range a week out, so the search has future slots whatever day
+        // the suite runs on.
+        'post /plans/{plan}/availability-searches' => [
+            'duration_minutes' => 60,
+            'date_from' => now()->addDays(7)->format('Y-m-d'),
+            'date_to' => now()->addDays(8)->format('Y-m-d'),
+        ],
+        'get /plans/{plan}/suggestions' => [],
+        'put /plans/{plan}/suggestions/{suggestion}/response' => ['response' => 'available'],
+        'post /plans/{plan}/suggestions/{suggestion}/confirm' => ['location' => 'The usual place'],
+        'delete /plans/{plan}/event' => [],
     ];
 }
 
@@ -719,7 +733,10 @@ function planRoutePayload(string $key): array
  * the same fixture serve both a non-member suite (whose caller is a THIRD party, authenticated
  * separately) and an owner-side control.
  *
- * @return array{Plan, User, PlanInvite, PlanMessage}
+ * $suggestion is the one suggestion of the Plan's one (and therefore latest) availability
+ * search, so it is a real {suggestion} that both respond and confirm accept.
+ *
+ * @return array{Plan, User, PlanInvite, PlanMessage, AvailabilitySuggestion}
  */
 function refusalFixture(User $owner): array
 {
@@ -743,7 +760,42 @@ function refusalFixture(User $owner): array
     $message->body = 'A message the refusal suites probe.';
     $message->save();
 
-    return [$plan, $activeMember, $invite, $message];
+    return [$plan, $activeMember, $invite, $message, suggestionFor($plan, $owner)];
+}
+
+/**
+ * A stored availability search on $plan with one suggestion a week from now, written field by
+ * field (the scheduling models are $guarded = ['*'] and carry no factories). A newer call makes
+ * an earlier suggestion of the same Plan stale - the latest search is the current one.
+ */
+function suggestionFor(Plan $plan, User $by, ?string $startsAt = null): AvailabilitySuggestion
+{
+    $search = new AvailabilitySearch;
+    $search->plan_id = $plan->id;
+    $search->created_by = $by->id;
+    $search->duration_minutes = 120;
+    $search->timezone = 'UTC';
+    $search->parameters = ['dates' => [now()->addDays(7)->format('Y-m-d')], 'windows' => [['start' => '18:00', 'end' => '22:00']]];
+    $search->member_count = 2;
+    $search->members_with_data = 0;
+    $search->save();
+
+    $start = $startsAt === null ? now()->addDays(7)->setTime(18, 0) : Carbon::parse($startsAt);
+
+    $suggestion = new AvailabilitySuggestion;
+    $suggestion->search_id = $search->id;
+    $suggestion->plan_id = $plan->id;
+    $suggestion->rank = 1;
+    $suggestion->starts_at = $start;
+    $suggestion->ends_at = $start->copy()->addHours(2);
+    $suggestion->score = 25;
+    $suggestion->free_count = 0;
+    $suggestion->maybe_count = 0;
+    $suggestion->busy_count = 0;
+    $suggestion->unknown_count = 2;
+    $suggestion->save();
+
+    return $suggestion;
 }
 
 /**
@@ -819,4 +871,39 @@ function rateLimiterKeyCallsIn(string $php): array
     }
 
     return $calls;
+}
+
+/**
+ * The scheduling suites' Plan: a UTC Plan with a verified owner, an admin and a member, all
+ * active. UTC keeps every expected instant readable as wall-clock time.
+ *
+ * @return array{Plan, User, User, User}
+ */
+function schedulingPlan(): array
+{
+    $owner = User::factory()->hasProfile()->create();
+    $plan = Plan::factory()->create(['owner_id' => $owner->id, 'timezone' => 'UTC']);
+    member($plan, $owner, MemberRole::Owner, '2026-01-01T00:00:00+00:00');
+
+    $admin = User::factory()->hasProfile()->create();
+    member($plan, $admin, MemberRole::Admin, '2026-01-02T00:00:00+00:00');
+
+    $planMember = User::factory()->hasProfile()->create();
+    member($plan, $planMember, MemberRole::Member, '2026-01-03T00:00:00+00:00');
+
+    return [$plan, $owner, $admin, $planMember];
+}
+
+/** A Sanctum bearer token for $user, with the guard's cached user forgotten first. */
+function bearerFor(User $user): string
+{
+    forgetAuthenticatedUser();
+
+    return $user->createToken('t')->plainTextToken;
+}
+
+/** "Y-m-d" a week from today, UTC - far enough ahead that every candidate slot is future. */
+function weekAhead(int $plusDays = 0): string
+{
+    return now('UTC')->addDays(7 + $plusDays)->format('Y-m-d');
 }

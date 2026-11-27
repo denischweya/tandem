@@ -64,7 +64,7 @@ uses(RefreshDatabase::class);
  * what it is for. tests/Feature/RateLimit/LimiterKeyHygieneTest.php is the gate on that
  * distinction.
  */
-it('throttles exactly six routes, and every limiter they name is registered', function (): void {
+it('throttles exactly nine routes, and every limiter they name is registered', function (): void {
     $router = app('router');
 
     // Route::getRoutes() returns the RouteCollection; the collection's own getRoutes() returns
@@ -152,11 +152,13 @@ it('throttles exactly six routes, and every limiter they name is registered', fu
         ['auth.forgot-password', 'api/v1/auth/forgot-password', 'auth-forgot-password'],
         ['auth.register', 'api/v1/auth/register', 'auth-register'],
         ['invites.preview', 'api/v1/invites/{token}', 'invite-lookup'],
+        ['me.busy-blocks.update', 'api/v1/me/busy-blocks', 'busy-blocks-sync'],
+        ['plans.availability-searches.store', 'api/v1/plans/{plan}/availability-searches', 'availability-search'],
         ['plans.invites.store', 'api/v1/plans/{plan}/invites', 'plan-invites'],
         ['plans.messages.reactions.store', 'api/v1/plans/{plan}/messages/{message}/reactions', 'chat-react'],
         ['plans.messages.store', 'api/v1/plans/{plan}/messages', 'chat-send'],
         ['plans.store', 'api/v1/plans', 'plans-create'],
-    ], 'spec §8.2 and §13: seven throttled routes in the whole API, five of the limiters new since Wave 1a');
+    ], 'spec §8.2 and §13: nine throttled routes in the whole API - seven from Waves 1a/2 and chat, plus the scheduling sub-project\'s busy-block sync and availability search');
 
     // A route may name a limiter nobody registered. Laravel's answer is
     // MissingRateLimiterException - "Rate limiter [<name>] is not defined." from
@@ -565,3 +567,31 @@ it('keys auth-forgot-password on the normalized email, three per hour, and survi
 
     expect($guardedLimit->key)->toBe('email:', 'the is_string() guard falls back to the empty string rather than crashing on an array email');
 });
+
+it('keys busy-blocks-sync and availability-search on the authenticated user, sixty and thirty per hour', function (string $name, string $uri, int $max): void {
+    $user = User::factory()->create();
+
+    // RFC 5737 documentation space, appearing in no assertion: an IP-keyed closure would pass
+    // every exhaustion test, since every test request arrives from 127.0.0.1.
+    $request = Request::create($uri, 'POST', server: ['REMOTE_ADDR' => '198.51.100.7']);
+    $request->setUserResolver(fn () => $user);
+
+    $closure = RateLimiter::limiter($name);
+
+    if (! $closure instanceof Closure) {
+        throw new RuntimeException("No limiter is registered under the name '{$name}'.");
+    }
+
+    $limit = $closure($request);
+
+    if (! $limit instanceof Limit) {
+        throw new RuntimeException("The {$name} limiter returned something other than one Limit.");
+    }
+
+    expect($limit->key)->toBe($user->getAuthIdentifier());
+    expect($limit->maxAttempts)->toBe($max);
+    expect($limit->decaySeconds)->toBe(3600, 'per HOUR');
+})->with([
+    'busy-blocks-sync' => ['busy-blocks-sync', '/api/v1/me/busy-blocks', 60],
+    'availability-search' => ['availability-search', '/api/v1/plans/0199e2a0-7b1c-7000-8000-000000000001/availability-searches', 30],
+]);

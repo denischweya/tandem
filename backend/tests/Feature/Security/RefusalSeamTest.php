@@ -16,6 +16,7 @@ use App\Application\Plans\PlanMessageNotFound;
 use App\Application\Plans\PlanNotEditable;
 use App\Application\Plans\PlanNotInvitable;
 use App\Application\Plans\PlanNotVisible;
+use App\Application\Scheduling\AvailabilitySuggestionNotFound;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Http\Request;
 
@@ -98,6 +99,8 @@ function refusalBodyTable(): array
         // PlanInviteNotFound immediately above it: silenced, one body, for a malformed id, an
         // unknown one, or one belonging to a different Plan.
         PlanMessageNotFound::class => [404, '{"message":"That message is no longer available."}'],
+        // The scheduling sub-project's {suggestion} 404, the same silenced one-body shape.
+        AvailabilitySuggestionNotFound::class => [404, '{"message":"That suggestion is no longer available."}'],
         InviteNotUsable::class => [404, '{"message":"This invite link is no longer valid. Ask whoever invited you for a new one."}'],
         PlanNotEditable::class => [409, '{"message":"This Plan has been archived."}'],
         PlanNotInvitable::class => [409, '{"message":"This Plan is private, so nobody else can be invited to it."}'],
@@ -385,8 +388,8 @@ it('renders exactly one compact body for every application exception', function 
     // shape - but the counter is here because every derived loop in this section carries one,
     // and because it names the arithmetic: Wave 1a's 3, plus this section's own 8, plus the
     // AcceptInvite lock-race fix's 1, plus the chat feature's own 2 (PlanMessageNotFound,
-    // NotMessageAuthor).
-    expect($checked)->toBe(14);
+    // NotMessageAuthor), plus scheduling's 1 (AvailabilitySuggestionNotFound).
+    expect($checked)->toBe(15);
 });
 
 it('registers exactly one render closure for every application exception', function (): void {
@@ -405,7 +408,7 @@ it('registers exactly one render closure for every application exception', funct
         $checked++;
     }
 
-    expect($checked)->toBe(14);
+    expect($checked)->toBe(15);
 });
 
 it('covers every application exception class on disk', function (): void {
@@ -430,7 +433,7 @@ it('covers every application exception class on disk', function (): void {
     // no longer exists fails. The two sides cannot be emptied together, because $tabulated is
     // a literal in this file and $onDisk is read off the filesystem.
     expect($onDisk)->toBe($tabulated);
-    expect($onDisk)->toHaveCount(14);
+    expect($onDisk)->toHaveCount(15);
 });
 
 it('reports none of the refusals marked silent in bootstrap/app.php, reports the ones that are not, and still reports a genuine error', function (): void {
@@ -456,7 +459,7 @@ it('reports none of the refusals marked silent in bootstrap/app.php, reports the
         $checked++;
     }
 
-    expect($checked)->toBe(12);
+    expect($checked)->toBe(13);
     expect(capturedLogRecords($logs))->toBe([]);
 
     // Exactly two application exceptions are deliberately reportable, in refusalBodyTable()'s

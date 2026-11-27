@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Domain\Plans\MemberRole;
+use App\Models\AvailabilitySuggestion;
 use App\Models\Plan;
 use App\Models\PlanInvite;
 use App\Models\PlanMessage;
@@ -368,6 +369,56 @@ function planRoleMatrix(): array
                 'expect' => ['owner' => 'allowed', 'admin' => 'allowed', 'member' => 'allowed'],
             ]],
         ],
+
+        // Scheduling. Searching, confirming and cancelling are Capability::CreateEvent - the
+        // organiser role, Owner and Admin (blueprint section 9's "create events if permitted",
+        // resolved with plan_events). Reading suggestions needs only visibility, and responding
+        // is Capability::SuggestTimes, which every role holds.
+        'post /plans/{plan}/availability-searches' => [
+            'expectedCases' => 1,
+            'cases' => [[
+                'case' => 'run an availability search',
+                'target' => 'none',
+                'payload' => planRoutePayload('post /plans/{plan}/availability-searches'),
+                'expect' => ['owner' => 'allowed', 'admin' => 'allowed', 'member' => 'unauthorized'],
+            ]],
+        ],
+        'get /plans/{plan}/suggestions' => [
+            'expectedCases' => 1,
+            'cases' => [[
+                'case' => 'list the suggested times',
+                'target' => 'none',
+                'payload' => [],
+                'expect' => ['owner' => 'allowed', 'admin' => 'allowed', 'member' => 'allowed'],
+            ]],
+        ],
+        'put /plans/{plan}/suggestions/{suggestion}/response' => [
+            'expectedCases' => 1,
+            'cases' => [[
+                'case' => 'respond to a suggested time',
+                'target' => 'none',
+                'payload' => ['response' => 'maybe'],
+                'expect' => ['owner' => 'allowed', 'admin' => 'allowed', 'member' => 'allowed'],
+            ]],
+        ],
+        'post /plans/{plan}/suggestions/{suggestion}/confirm' => [
+            'expectedCases' => 1,
+            'cases' => [[
+                'case' => 'confirm a suggested time',
+                'target' => 'none',
+                'payload' => [],
+                'expect' => ['owner' => 'allowed', 'admin' => 'allowed', 'member' => 'unauthorized'],
+            ]],
+        ],
+        'delete /plans/{plan}/event' => [
+            'expectedCases' => 1,
+            'cases' => [[
+                'case' => 'cancel the confirmed time',
+                'target' => 'none',
+                'payload' => [],
+                'expect' => ['owner' => 'allowed', 'admin' => 'allowed', 'member' => 'unauthorized'],
+            ]],
+        ],
     ];
 }
 
@@ -391,7 +442,7 @@ function planRoleMatrix(): array
  * {message} to substitute - who authored it does not matter, because reacting carries no
  * authorship check (AddReaction's and RemoveReaction's own docblocks).
  *
- * @return array{Plan, PlanInvite, PlanMessage}
+ * @return array{Plan, PlanInvite, PlanMessage, AvailabilitySuggestion}
  */
 function roleMatrixPlan(User $owner, User $admin, User $planMember, User $targetAdmin, User $targetMember): array
 {
@@ -417,7 +468,7 @@ function roleMatrixPlan(User $owner, User $admin, User $planMember, User $target
         'invited_by' => $owner->id,
     ]);
 
-    return [$plan, $invite, $message];
+    return [$plan, $invite, $message, suggestionFor($plan, $owner)];
 }
 
 it('covers every Plan route in the role matrix', function (): void {
@@ -438,7 +489,7 @@ it('covers every Plan route in the role matrix', function (): void {
 
     expect($unrowed)->toBeEmpty('Plan routes with no planRoleMatrix() entry: '.implode(', ', $unrowed));
     expect($stale)->toBeEmpty('planRoleMatrix() entries naming no Plan route: '.implode(', ', $stale));
-    expect($keys)->toHaveCount(20);
+    expect($keys)->toHaveCount(25);
 
     $cases = 0;
 
@@ -625,9 +676,10 @@ it('covers every Plan route in the role matrix', function (): void {
     // /messages, POST /messages and the chat feature's own two reaction routes, three for
     // PATCH /members/{user}, four for DELETE /members/{user} and two for POST /invites. The
     // three routes with no role check carry none, and so do the author-only edit/delete
-    // message routes. The grand total is the floor under every route at once: a matrix whose
-    // lists were all emptied fails here even where no pair obligation applies.
-    expect($cases)->toBe(21);
+    // message routes. The scheduling sub-project adds one each for its five routes. The grand
+    // total is the floor under every route at once: a matrix whose lists were all emptied
+    // fails here even where no pair obligation applies.
+    expect($cases)->toBe(26);
 });
 
 it('answers 403 for every role the matrix forbids and 200, 201 or 204 for every role it allows', function (): void {
@@ -664,7 +716,7 @@ it('answers 403 for every role the matrix forbids and 200, 201 or 204 for every 
 
         foreach ($entry['cases'] as $case) {
             foreach (['owner', 'admin', 'member'] as $role) {
-                [$plan, $invite, $message] = roleMatrixPlan($owner, $admin, $planMember, $targetAdmin, $targetMember);
+                [$plan, $invite, $message, $suggestion] = roleMatrixPlan($owner, $admin, $planMember, $targetAdmin, $targetMember);
 
                 $target = match ($case['target']) {
                     'self' => $actors[$role],
@@ -688,6 +740,7 @@ it('answers 403 for every role the matrix forbids and 200, 201 or 204 for every 
                     'invite' => $invite->id,
                     'message' => $message->id,
                     'reaction' => reactionPathSegment(),
+                    'suggestion' => $suggestion->id,
                 ]);
 
                 $label = "{$key} [{$case['case']}] as {$role}";
@@ -716,7 +769,7 @@ it('answers 403 for every role the matrix forbids and 200, 201 or 204 for every 
         }
     }
 
-    // 21 cases x 3 roles. A filter that matched no routes, or a matrix whose lists were all
+    // 26 cases x 3 roles. A filter that matched no routes, or a matrix whose lists were all
     // emptied, fails here rather than passing green with nothing asserted.
-    expect($checked)->toBe(63);
+    expect($checked)->toBe(78);
 });

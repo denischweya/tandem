@@ -9,6 +9,8 @@ use App\Application\Plans\PlanActivityRepository;
 use App\Application\Plans\PlanMemberRepository;
 use App\Application\Plans\PlanMessageRepository;
 use App\Application\Plans\PlanRepository;
+use App\Application\Scheduling\BusyBlockRepository;
+use App\Application\Scheduling\SchedulingRepository;
 use App\Domain\Shared\Clock;
 use App\Domain\Shared\SystemClock;
 use App\Http\Support\EmailInput;
@@ -18,11 +20,13 @@ use App\Infrastructure\Notifications\Mail\ResetPasswordMail;
 use App\Infrastructure\Notifications\Mail\VerifyEmailMail;
 use App\Infrastructure\OpenApi\PasswordRuleTransformer;
 use App\Infrastructure\Outbox\OutboxHandlers;
+use App\Infrastructure\Persistence\Eloquent\EloquentBusyBlockRepository;
 use App\Infrastructure\Persistence\Eloquent\EloquentInviteRepository;
 use App\Infrastructure\Persistence\Eloquent\EloquentPlanActivityRepository;
 use App\Infrastructure\Persistence\Eloquent\EloquentPlanMemberRepository;
 use App\Infrastructure\Persistence\Eloquent\EloquentPlanMessageRepository;
 use App\Infrastructure\Persistence\Eloquent\EloquentPlanRepository;
+use App\Infrastructure\Persistence\Eloquent\EloquentSchedulingRepository;
 use App\Models\PersonalAccessToken;
 use App\Models\Plan;
 use App\Models\PlanInvite;
@@ -49,6 +53,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(InviteRepository::class, EloquentInviteRepository::class);
         $this->app->bind(PlanActivityRepository::class, EloquentPlanActivityRepository::class);
         $this->app->bind(PlanMessageRepository::class, EloquentPlanMessageRepository::class);
+        $this->app->bind(BusyBlockRepository::class, EloquentBusyBlockRepository::class);
+        $this->app->bind(SchedulingRepository::class, EloquentSchedulingRepository::class);
         $this->app->singleton(OutboxHandlers::class);
 
         // Scramble documents the string rule `min:12` but ships nothing that understands
@@ -214,6 +220,15 @@ class AppServiceProvider extends ServiceProvider
         // POST .../reactions is throttled; DELETE .../reactions/{reaction} is not (removing
         // one's own reaction is idempotent and carries nothing to brute-force).
         RateLimiter::for('chat-react', fn (Request $request) => Limit::perMinute(60)->by($request->user()?->getAuthIdentifier() ?? 'unknown'));
+
+        // Scheduling. Both key on the authenticated user only, like chat-send: the routes sit
+        // behind auth:sanctum, so 'unknown' is a fallback that cannot be reached in practice.
+        // busy-blocks-sync: the mobile app syncs on foreground and on calendar-change
+        // notifications, so a generous hourly budget; each request may carry up to 1000 blocks.
+        RateLimiter::for('busy-blocks-sync', fn (Request $request) => Limit::perHour(60)->by($request->user()?->getAuthIdentifier() ?? 'unknown'));
+        // availability-search: the one CPU-bound endpoint in the API (up to 31 dates x 96 slots x
+        // every member), and each run replaces the suggestion list every member sees.
+        RateLimiter::for('availability-search', fn (Request $request) => Limit::perHour(30)->by($request->user()?->getAuthIdentifier() ?? 'unknown'));
 
         RateLimiter::for('plan-invites', function (Request $request): array {
             $plan = $request->route('plan');

@@ -88,6 +88,11 @@ it('gates exactly the Plan routes spec 7.5 names, read off the route table', fun
         'plans.messages.destroy' => true,  // deletes a chat message every other member sees
         'plans.messages.reactions.store' => true,   // creates state other members see (a reaction)
         'plans.messages.reactions.destroy' => true, // removes state other members see
+        'plans.availability-searches.store' => true, // replaces the suggestion list every member sees
+        'plans.suggestions.index' => false,          // reading
+        'plans.suggestions.response.update' => true, // changes the response tally every member sees
+        'plans.suggestions.confirm' => true,         // sets the Plan's time for every member
+        'plans.event.destroy' => true,               // un-sets the Plan's time for every member
     ];
 
     // The note promised above: §7.5's table lists DELETE .../members/{user} in BOTH columns -
@@ -164,6 +169,11 @@ it('gates exactly the Plan routes spec 7.5 names, read off the route table', fun
         'plans.messages.destroy' => true,
         'plans.messages.reactions.store' => true,
         'plans.messages.reactions.destroy' => true,
+        'plans.availability-searches.store' => true,
+        'plans.suggestions.index' => true,
+        'plans.suggestions.response.update' => true,
+        'plans.suggestions.confirm' => true,
+        'plans.event.destroy' => true,
     ], 'every Plan route resolves an actor, including join - plan_invites.accepted_by records who accepted');
 });
 
