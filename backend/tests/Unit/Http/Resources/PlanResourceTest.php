@@ -47,6 +47,7 @@ it('renders every published field, with enums as their string value', function (
         // which matches D-R4 and the shipped SessionResource precedent exactly.
         'created_at' => '2026-10-01T10:00:00.000+00:00',
         'updated_at' => '2026-10-05T10:00:00.000+00:00',
+        'event' => null,
     ], 'status, visibility and viewer_role must publish ->value, never the enum itself - a '
         .'native enum on a Resource field publishes its class docblock as the schema '
         .'description under every enum_cases_description_strategy value (baseline S-9)');
