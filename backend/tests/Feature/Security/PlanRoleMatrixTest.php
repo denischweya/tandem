@@ -311,6 +311,26 @@ function planRoleMatrix(): array
                 'expect' => ['owner' => 'allowed', 'admin' => 'allowed', 'member' => 'unauthorized'],
             ]],
         ],
+        // Pending direct invitations: the same owner-and-admin rule as the invite list and
+        // revoke above, for the same reason - the list is about people who are not members.
+        'get /plans/{plan}/invitations' => [
+            'expectedCases' => 1,
+            'cases' => [[
+                'case' => 'list pending invitations',
+                'target' => 'none',
+                'payload' => [],
+                'expect' => ['owner' => 'allowed', 'admin' => 'allowed', 'member' => 'unauthorized'],
+            ]],
+        ],
+        'delete /plans/{plan}/invitations/{invitee}' => [
+            'expectedCases' => 1,
+            'cases' => [[
+                'case' => 'cancel a pending invitation',
+                'target' => 'none',
+                'payload' => [],
+                'expect' => ['owner' => 'allowed', 'admin' => 'allowed', 'member' => 'unauthorized'],
+            ]],
+        ],
         'get /plans/{plan}/activity' => [
             'expectedCases' => 1,
             'cases' => [[
@@ -456,7 +476,7 @@ function planRoleMatrix(): array
  * {message} to substitute - who authored it does not matter, because reacting carries no
  * authorship check (AddReaction's and RemoveReaction's own docblocks).
  *
- * @return array{Plan, PlanInvite, PlanMessage, AvailabilitySuggestion}
+ * @return array{Plan, PlanInvite, PlanMessage, AvailabilitySuggestion, User}
  */
 function roleMatrixPlan(User $owner, User $admin, User $planMember, User $targetAdmin, User $targetMember): array
 {
@@ -482,7 +502,12 @@ function roleMatrixPlan(User $owner, User $admin, User $planMember, User $target
         'invited_by' => $owner->id,
     ]);
 
-    return [$plan, $invite, $message, suggestionFor($plan, $owner)];
+    // A pending direct invitation for the {invitee} route. A fresh user per Plan: nothing
+    // reads them back, and a cancelled row on one Plan has no bearing on the next.
+    $invitee = User::factory()->hasProfile()->create();
+    pendingInvitation($plan, $invitee);
+
+    return [$plan, $invite, $message, suggestionFor($plan, $owner), $invitee];
 }
 
 it('covers every Plan route in the role matrix', function (): void {
@@ -503,7 +528,7 @@ it('covers every Plan route in the role matrix', function (): void {
 
     expect($unrowed)->toBeEmpty('Plan routes with no planRoleMatrix() entry: '.implode(', ', $unrowed));
     expect($stale)->toBeEmpty('planRoleMatrix() entries naming no Plan route: '.implode(', ', $stale));
-    expect($keys)->toHaveCount(26);
+    expect($keys)->toHaveCount(28);
 
     $cases = 0;
 
@@ -691,10 +716,10 @@ it('covers every Plan route in the role matrix', function (): void {
     // PATCH /members/{user}, four for DELETE /members/{user} and two for POST /invites. The
     // three routes with no role check carry none, and so do the author-only edit/delete
     // message routes. The scheduling sub-project adds one each for its five routes, and the
-    // people-and-groups wave one for POST /members. The grand
-    // total is the floor under every route at once: a matrix whose lists were all emptied
-    // fails here even where no pair obligation applies.
-    expect($cases)->toBe(27);
+    // people-and-groups wave one each for POST /members, GET /invitations and
+    // DELETE /invitations/{invitee}. The grand total is the floor under every route at once: a
+    // matrix whose lists were all emptied fails here even where no pair obligation applies.
+    expect($cases)->toBe(29);
 });
 
 it('answers 403 for every role the matrix forbids and 200, 201 or 204 for every role it allows', function (): void {
@@ -731,7 +756,7 @@ it('answers 403 for every role the matrix forbids and 200, 201 or 204 for every 
 
         foreach ($entry['cases'] as $case) {
             foreach (['owner', 'admin', 'member'] as $role) {
-                [$plan, $invite, $message, $suggestion] = roleMatrixPlan($owner, $admin, $planMember, $targetAdmin, $targetMember);
+                [$plan, $invite, $message, $suggestion, $invitee] = roleMatrixPlan($owner, $admin, $planMember, $targetAdmin, $targetMember);
 
                 $target = match ($case['target']) {
                     'self' => $actors[$role],
@@ -753,6 +778,7 @@ it('answers 403 for every role the matrix forbids and 200, 201 or 204 for every 
                     'plan' => $plan->id,
                     'user' => $target->id,
                     'invite' => $invite->id,
+                    'invitee' => $invitee->id,
                     'message' => $message->id,
                     'reaction' => reactionPathSegment(),
                     'suggestion' => $suggestion->id,
@@ -789,7 +815,7 @@ it('answers 403 for every role the matrix forbids and 200, 201 or 204 for every 
         }
     }
 
-    // 27 cases x 3 roles. A filter that matched no routes, or a matrix whose lists were all
+    // 29 cases x 3 roles. A filter that matched no routes, or a matrix whose lists were all
     // emptied, fails here rather than passing green with nothing asserted.
-    expect($checked)->toBe(81);
+    expect($checked)->toBe(87);
 });

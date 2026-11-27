@@ -135,6 +135,7 @@ function subresourceRefusalBodies(): array
     return [
         'user' => '{"message":"That person is not a member of this Plan."}',
         'invite' => '{"message":"That invite is no longer available."}',
+        'invitee' => '{"message":"That invitation is no longer available."}',
         'message' => '{"message":"That message is no longer available."}',
         'suggestion' => '{"message":"That suggestion is no longer available."}',
     ];
@@ -189,11 +190,11 @@ function orderingVariants(string $parameter): array
  * guarantee this suite needs: the owner's `a real row of this Plan` request against
  * PATCH/DELETE .../messages/{message} must succeed, and only the message's author may.
  *
- * @return array{Plan, User, PlanInvite, User, User, PlanMessage, AvailabilitySuggestion}
+ * @return array{Plan, User, PlanInvite, User, User, PlanMessage, AvailabilitySuggestion, User}
  */
 function orderingPlan(User $owner): array
 {
-    [$plan, $activeMember, $invite, $message, $suggestion] = refusalFixture($owner);
+    [$plan, $activeMember, $invite, $message, $suggestion, $invitee] = refusalFixture($owner);
 
     $leftMember = User::factory()->hasProfile()->create();
     PlanMember::factory()->left()->create([
@@ -207,7 +208,7 @@ function orderingPlan(User $owner): array
         'user_id' => $removedMember->id,
     ]);
 
-    return [$plan, $activeMember, $invite, $leftMember, $removedMember, $message, $suggestion];
+    return [$plan, $activeMember, $invite, $leftMember, $removedMember, $message, $suggestion, $invitee];
 }
 
 it('covers every Plan route with a second path parameter', function (): void {
@@ -216,6 +217,7 @@ it('covers every Plan route with a second path parameter', function (): void {
     // remove-reaction is the one THREE-parameter row (see twoParameterRoutes()'s own docblock
     // for why {reaction} does not add an eighth, separately-swept dimension), sorted ascending.
     $expected = [
+        'delete /plans/{plan}/invitations/{invitee}',
         'delete /plans/{plan}/invites/{invite}',
         'delete /plans/{plan}/members/{user}',
         'delete /plans/{plan}/messages/{message}',
@@ -234,7 +236,7 @@ it('covers every Plan route with a second path parameter', function (): void {
     // a literal in this file and $keys is derived from the route table, so adding a route with
     // a second parameter fails here until an ordering row is decided for it.
     expect($keys)->toBe($expected);
-    expect($keys)->toHaveCount(9);
+    expect($keys)->toHaveCount(10);
 
     // The variant lists are pinned by value, not merely probed for the positive control. A set
     // with no pin on its membership can be edited - e.g. a duplicate 'a non-uuid' standing in
@@ -247,6 +249,15 @@ it('covers every Plan route with a second path parameter', function (): void {
         'an unknown uuid',
         'a left member of this Plan',
         'a removed member of this Plan',
+    ]);
+    // {invitee} (the pending direct invitations route) takes the common four: its row is an
+    // `invited` plan_members row, and the dataset in PendingInvitationsTest covers the
+    // active, left and other-Plan cases against its own body.
+    expect(orderingVariants('invitee'))->toBe([
+        'a real row of this Plan',
+        'a real row of another Plan',
+        'a non-uuid',
+        'an unknown uuid',
     ]);
     expect(orderingVariants('invite'))->toBe([
         'a real row of this Plan',
@@ -286,7 +297,7 @@ it('covers every Plan route with a second path parameter', function (): void {
         $checked++;
     }
 
-    expect($checked)->toBe(9);
+    expect($checked)->toBe(10);
 });
 
 it('answers the vague body to a non-member and the precise body to a member who can see the Plan', function (): void {
@@ -302,7 +313,7 @@ it('answers the vague body to a non-member and the precise body to a member who 
     // $strangerPlan is kept (not discarded) so the cross-Plan state check below can read the
     // target's own plan_members row back by its real (plan_id, user_id) pair.
     $strangerOwner = userWithPassword();
-    [$strangerPlan, $otherMember, $otherInvite, $otherMessage, $otherSuggestion] = refusalFixture($strangerOwner);
+    [$strangerPlan, $otherMember, $otherInvite, $otherMessage, $otherSuggestion, $otherInvitee] = refusalFixture($strangerOwner);
 
     $variantsChecked = 0;
     $requestsMade = 0;
@@ -312,7 +323,7 @@ it('answers the vague body to a non-member and the precise body to a member who 
         $precise = subresourceRefusalBodies()[$parameter];
 
         foreach (orderingVariants($parameter) as $variant) {
-            [$plan, $activeMember, $invite, $leftMember, $removedMember, $message, $suggestion] = orderingPlan($owner);
+            [$plan, $activeMember, $invite, $leftMember, $removedMember, $message, $suggestion, $invitee] = orderingPlan($owner);
 
             // A match per PARAMETER inside each variant arm, not a two-way ternary: {message}
             // added a third subresource, and $parameter === 'user' ? a : b can only ever name
@@ -321,6 +332,7 @@ it('answers the vague body to a non-member and the precise body to a member who 
                 'a real row of this Plan' => match ($parameter) {
                     'user' => $activeMember->id,
                     'invite' => $invite->id,
+                    'invitee' => $invitee->id,
                     'message' => $message->id,
                     'suggestion' => $suggestion->id,
                     default => throw new RuntimeException("Unknown parameter [{$parameter}] for [{$key}]."),
@@ -328,6 +340,7 @@ it('answers the vague body to a non-member and the precise body to a member who 
                 'a real row of another Plan' => match ($parameter) {
                     'user' => $otherMember->id,
                     'invite' => $otherInvite->id,
+                    'invitee' => $otherInvitee->id,
                     'message' => $otherMessage->id,
                     'suggestion' => $otherSuggestion->id,
                     default => throw new RuntimeException("Unknown parameter [{$parameter}] for [{$key}]."),
@@ -407,12 +420,12 @@ it('answers the vague body to a non-member and the precise body to a member who 
         }
     }
 
-    // Two {user} routes at six variants each, one {invite} route at four, plus four {message}
-    // routes at four each (edit, delete, and the chat feature's own add-reaction and
-    // remove-reaction routes): 12 + 4 + 16 = 32 variants, each probed by both callers, so 64
-    // requests. A derivation that matched no routes fails here rather than passing green with
-    // nothing asserted.
-    // Plus the scheduling sub-project's two {suggestion} routes at four each: 40 and 80.
-    expect($variantsChecked)->toBe(40);
-    expect($requestsMade)->toBe(80);
+    // Two {user} routes at six variants each, one {invite} route at four, one {invitee} route
+    // at four, plus four {message} routes at four each (edit, delete, and the chat feature's
+    // own add-reaction and remove-reaction routes): 12 + 4 + 4 + 16 = 36 variants, each probed
+    // by both callers, so 72 requests. Plus the scheduling sub-project's two {suggestion} routes
+    // at four each: 44 and 88. A derivation that matched no routes fails here rather than
+    // passing green with nothing asserted.
+    expect($variantsChecked)->toBe(44);
+    expect($requestsMade)->toBe(88);
 });

@@ -454,6 +454,17 @@ it('declares every error status the application itself raises', function (): voi
         // PlanInvitationsTest: "answers the one invitation 404 for every unanswerable case"
         ['post', '/invitations/{plan}/accept', '404'],
         ['post', '/invitations/{plan}/decline', '404'],
+        // PendingInvitationsTest: "lets an admin list, refuses a plain member, and answers a
+        // non-member with the Plan 404"
+        ['get', '/plans/{plan}/invitations', '403'],
+        ['get', '/plans/{plan}/invitations', '404'],
+        // PendingInvitationsTest: "refuses a plain member (403) and a non-member (Plan 404)
+        // before looking at the invitation", "answers the one invitation 404 when there is no
+        // pending invitation to cancel" and "refuses to cancel on an archived Plan with the
+        // archived 409"
+        ['delete', '/plans/{plan}/invitations/{invitee}', '403'],
+        ['delete', '/plans/{plan}/invitations/{invitee}', '404'],
+        ['delete', '/plans/{plan}/invitations/{invitee}', '409'],
     ];
 
     foreach ($expected as [$method, $path, $status]) {
@@ -705,9 +716,9 @@ it('wraps every success response in the data envelope', function (): void {
     // enveloped 2xx (a Resource) or one bodyless 204, and nothing here needs that restated by
     // hand once the pair above is read directly off the thing it counts.
     // Scheduling adds six enveloped (two busy-block reads/writes, search, suggestions,
-    // response, confirm) and one bodyless (cancel the event); people and groups add nine
-    // enveloped and three bodyless.
-    expect([$enveloped, $bodyless])->toBe([36, 14]);
+    // response, confirm) and one bodyless (cancel the event); people and groups add ten
+    // enveloped and four bodyless.
+    expect([$enveloped, $bodyless])->toBe([37, 15]);
 });
 
 it('publishes both session expiries as date-time, not as a bare string', function (): void {
@@ -1029,11 +1040,12 @@ it('publishes the IANA note on registration timezone, and no other prose anywher
     );
 
     expect($queryParameterCount)->toBe(
-        20,
-        'The parameter walk above visited a different number of QUERY parameters than the eight '
+        22,
+        'The parameter walk above visited a different number of QUERY parameters than the nine '
         .'FormRequests with query keys publish - VerifyEmailRequest (4), ListPlansRequest (3), '
         .'ListPlanMembersRequest (2), ListPlanActivityRequest (2), ListPlanMessagesRequest (2), '
-        .'ListPeopleRequest (3), ListGroupsRequest (2) and ListPlanInvitationsRequest (2). '
+        .'ListPeopleRequest (3), ListGroupsRequest (2), ListPlanInvitationsRequest (2) and '
+        .'ListPendingInvitationsRequest (2). '
         .'A new filter on one of those five moves this number and is meant to.',
     );
 
@@ -1348,6 +1360,13 @@ it('publishes the IANA note on registration timezone, and no other prose anywher
         'paths./invitations/{plan}/accept.post.responses.404.description',
         'paths./invitations/{plan}/decline.post.responses.204.description',
         'paths./invitations/{plan}/decline.post.responses.404.description',
+        'paths./plans/{plan}/invitations.get.responses.200.description',
+        'paths./plans/{plan}/invitations.get.responses.403.description',
+        'paths./plans/{plan}/invitations.get.responses.404.description',
+        'paths./plans/{plan}/invitations/{invitee}.delete.responses.204.description',
+        'paths./plans/{plan}/invitations/{invitee}.delete.responses.403.description',
+        'paths./plans/{plan}/invitations/{invitee}.delete.responses.404.description',
+        'paths./plans/{plan}/invitations/{invitee}.delete.responses.409.description',
     ], 'The document now publishes a different set of description/summary paths than were last '
         .'enumerated here, in a position neither $prose nor either parameter count names above. The '
         .'diff names the exact path that was added, removed or changed - add it to $prose\'s '

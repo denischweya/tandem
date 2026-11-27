@@ -43,6 +43,7 @@ it('accounts for every api/v1 route as Wave 1a, a Plan route, or a named exempti
     $expected = [
         'delete /plans/{plan}',
         'delete /plans/{plan}/event',
+        'delete /plans/{plan}/invitations/{invitee}',
         'delete /plans/{plan}/invites/{invite}',
         'delete /plans/{plan}/members/{user}',
         'delete /plans/{plan}/messages/{message}',
@@ -50,6 +51,7 @@ it('accounts for every api/v1 route as Wave 1a, a Plan route, or a named exempti
         'get /plans',
         'get /plans/{plan}',
         'get /plans/{plan}/activity',
+        'get /plans/{plan}/invitations',
         'get /plans/{plan}/invites',
         'get /plans/{plan}/members',
         'get /plans/{plan}/messages',
@@ -74,7 +76,7 @@ it('accounts for every api/v1 route as Wave 1a, a Plan route, or a named exempti
     // emptying of both sides cannot satisfy - the same shape as the envelope/bodyless pair
     // counter in tests/Feature/Contract/OpenApiContractTest.php.
     expect(planRouteKeys())->toBe($expected);
-    expect(planRouteKeys())->toHaveCount(26);
+    expect(planRouteKeys())->toHaveCount(28);
 
     // A payload row per route, checked here rather than discovered as a RuntimeException in
     // the middle of a loop three tests later.
@@ -159,12 +161,12 @@ it('declares no route pattern on any Plan route', function (): void {
         $checked++;
     }
 
-    expect($checked)->toBe(26);
+    expect($checked)->toBe(28);
 });
 
 it('answers 404 with the one Plan-not-found body on every Plan route a non-member can reach', function (): void {
     $owner = userWithPassword();
-    [$plan, $activeMember, $invite, $message, $suggestion] = refusalFixture($owner);
+    [$plan, $activeMember, $invite, $message, $suggestion, $invitee] = refusalFixture($owner);
 
     // A verified account with a profile, signed in through the real endpoint, that has no
     // plan_members row for this Plan or any other. UserFactory's definition sets
@@ -189,6 +191,7 @@ it('answers 404 with the one Plan-not-found body on every Plan route a non-membe
             'plan' => $plan->id,
             'user' => $activeMember->id,
             'invite' => $invite->id,
+            'invitee' => $invitee->id,
             'message' => $message->id,
             'reaction' => reactionPathSegment(),
             'suggestion' => $suggestion->id,
@@ -202,9 +205,9 @@ it('answers 404 with the one Plan-not-found body on every Plan route a non-membe
         $checked++;
     }
 
-    // Twenty-six Plan routes, minus `get /plans` and `post /plans` (no {plan} to be a
-    // non-member of) and minus `post /plans/{plan}/join` (the exemption above) = twenty-three.
-    expect($checked)->toBe(23);
+    // Twenty-eight Plan routes, minus `get /plans` and `post /plans` (no {plan} to be a
+    // non-member of) and minus `post /plans/{plan}/join` (the exemption above) = twenty-five.
+    expect($checked)->toBe(25);
 });
 
 it('answers 200, 201 or 204 on the same routes for the Plan owner', function (): void {
@@ -228,12 +231,13 @@ it('answers 200, 201 or 204 on the same routes for the Plan owner', function ():
         // the Plan, inviting someone). No count stated: nothing in this file asserts one, and a
         // stated number here would be a comment nobody re-derives the day a route's behaviour
         // changes.
-        [$plan, $activeMember, $invite, $message, $suggestion] = refusalFixture($owner);
+        [$plan, $activeMember, $invite, $message, $suggestion, $invitee] = refusalFixture($owner);
 
         $uri = planRouteUri($path, [
             'plan' => $plan->id,
             'user' => $activeMember->id,
             'invite' => $invite->id,
+            'invitee' => $invitee->id,
             'message' => $message->id,
             'reaction' => reactionPathSegment(),
             'suggestion' => $suggestion->id,
@@ -257,5 +261,5 @@ it('answers 200, 201 or 204 on the same routes for the Plan owner', function ():
         $checked++;
     }
 
-    expect($checked)->toBe(23);
+    expect($checked)->toBe(25);
 });

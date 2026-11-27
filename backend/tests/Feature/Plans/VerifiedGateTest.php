@@ -81,6 +81,8 @@ it('gates exactly the Plan routes spec 7.5 names, read off the route table', fun
         'plans.members.store' => true,     // invites other people directly, and writes member.added rows
         'plans.invites.index' => true,     // §10.8: Owner and Admin, not a read exemption
         'plans.invites.destroy' => true,   // revokes another person's invitation
+        'plans.invitations.index' => true,   // lists people who are not members, like plans.invites.index
+        'plans.invitations.destroy' => true, // cancels another person's pending invitation
         'plans.join' => false,             // the invite token is the credential, not `verified`
         'plans.activity.index' => false,   // reading
         'plans.messages.index' => false,   // reading
@@ -163,6 +165,8 @@ it('gates exactly the Plan routes spec 7.5 names, read off the route table', fun
         'plans.members.store' => true,
         'plans.invites.index' => true,
         'plans.invites.destroy' => true,
+        'plans.invitations.index' => true,
+        'plans.invitations.destroy' => true,
         'plans.join' => true,
         'plans.activity.index' => true,
         'plans.messages.index' => true,
