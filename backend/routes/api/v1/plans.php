@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\Plans\AcceptInviteController;
+use App\Http\Controllers\Api\V1\Plans\AddPlanMembersController;
 use App\Http\Controllers\Api\V1\Plans\ArchivePlanController;
 use App\Http\Controllers\Api\V1\Plans\CreatePlanController;
 use App\Http\Controllers\Api\V1\Plans\DeletePlanController;
@@ -177,3 +178,13 @@ Route::middleware('auth:sanctum')->group(function (): void {
 Route::post('/plans/{plan}/invites', InvitePlanMemberController::class)
     ->middleware(['auth:sanctum', 'verified', 'throttle:plan-invites'])
     ->name('plans.invites.store');
+
+// Adding people (or a Group's people) the actor already shares a Plan with, without an invite
+// link - backend/docs/people-groups-api.md. Each person gets a pending `invited` membership they
+// must accept, so this is issuing invitations: `verified` for plans.invites.store's §7.5 reason
+// (it acts on other people and writes member.added rows every member reads), and the same
+// throttle:plan-invites bucket, so the link, email and direct channels share one budget per
+// user and per Plan. Standalone, like plans.invites.store, so it carries its own auth:sanctum.
+Route::post('/plans/{plan}/members', AddPlanMembersController::class)
+    ->middleware(['auth:sanctum', 'verified', 'throttle:plan-invites'])
+    ->name('plans.members.store');

@@ -8,6 +8,7 @@ use App\Application\Groups\GroupRepository;
 use App\Application\People\PeopleRepository;
 use App\Application\Plans\InviteRepository;
 use App\Application\Plans\PlanActivityRepository;
+use App\Application\Plans\PlanInvitationRepository;
 use App\Application\Plans\PlanMemberRepository;
 use App\Application\Plans\PlanMessageRepository;
 use App\Application\Plans\PlanRepository;
@@ -27,6 +28,7 @@ use App\Infrastructure\Persistence\Eloquent\EloquentGroupRepository;
 use App\Infrastructure\Persistence\Eloquent\EloquentInviteRepository;
 use App\Infrastructure\Persistence\Eloquent\EloquentPeopleRepository;
 use App\Infrastructure\Persistence\Eloquent\EloquentPlanActivityRepository;
+use App\Infrastructure\Persistence\Eloquent\EloquentPlanInvitationRepository;
 use App\Infrastructure\Persistence\Eloquent\EloquentPlanMemberRepository;
 use App\Infrastructure\Persistence\Eloquent\EloquentPlanMessageRepository;
 use App\Infrastructure\Persistence\Eloquent\EloquentPlanRepository;
@@ -61,6 +63,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(SchedulingRepository::class, EloquentSchedulingRepository::class);
         $this->app->bind(PeopleRepository::class, EloquentPeopleRepository::class);
         $this->app->bind(GroupRepository::class, EloquentGroupRepository::class);
+        $this->app->bind(PlanInvitationRepository::class, EloquentPlanInvitationRepository::class);
         $this->app->singleton(OutboxHandlers::class);
 
         // Scramble documents the string rule `min:12` but ships nothing that understands

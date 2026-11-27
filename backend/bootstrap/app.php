@@ -7,6 +7,7 @@ use App\Application\Groups\GroupLimitReached;
 use App\Application\Groups\GroupMemberNotFound;
 use App\Application\Groups\GroupNotFound;
 use App\Application\Plans\ActorEmailNotVerified;
+use App\Application\Plans\InvitationNotFound;
 use App\Application\Plans\InviteNotUsable;
 use App\Application\Plans\NotMessageAuthor;
 use App\Application\Plans\OwnerCannotLeave;
@@ -120,9 +121,11 @@ return Application::configure(basePath: dirname(__DIR__))
             // stale suggestion list, same argument as PlanMessageNotFound above.
             AvailabilitySuggestionNotFound::class,
             // People and groups: a Group id that is not the caller's, a member who is not in the
-            // Group, and an owner at the Group cap. All expected control flow at a rate that scales with traffic.
+            // Group, an invitation that is not (or no longer) pending, and an owner at the Group
+            // cap. All expected control flow at a rate that scales with traffic.
             GroupNotFound::class,
             GroupMemberNotFound::class,
+            InvitationNotFound::class,
             GroupLimitReached::class,
         ]);
 
@@ -289,5 +292,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(fn (GroupLimitReached $e) => new JsonResponse(
             ['message' => 'You already have the maximum number of groups. Delete one to create another.'],
             409,
+        ));
+
+        // One body for every invitation that cannot be answered - see InvitationNotFound.
+        $exceptions->render(fn (InvitationNotFound $e) => new JsonResponse(
+            ['message' => 'That invitation is no longer available.'],
+            404,
         ));
     })->create();
