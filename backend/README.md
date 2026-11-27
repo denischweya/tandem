@@ -307,9 +307,25 @@ again, and `/me` or `/auth/logout` means refresh once and retry.
 Registered in `bootstrap/app.php`. `routes/api/v1/{auth,me,ops,plans}.php`:
 
 - `POST /api/v1/auth/{register,login,verify-email,refresh,logout,forgot-password,reset-password}`
+- `POST /api/v1/auth/email/verification-notification` — authenticated resend of the verification
+  email. `202` when a mail was queued (via the outbox, as at registration), `204` when the address
+  is already verified (nothing sent). Throttled 1/minute and 6/hour per user; a `429` carries
+  `Retry-After`. Links are stateless signed URLs, so a resend does **not** invalidate earlier
+  links — each stays valid until its own 24-hour expiry or an email change. There is no
+  unauthenticated by-email variant: the verify screen always holds a session, and a by-email
+  endpoint would be one more account-existence surface.
 - `GET|PATCH|DELETE /api/v1/me`
 - `GET /health`, `GET /ready` — **at the root, not under `/api/v1`**, so monitoring does not
   have to know the API version.
+- `GET /api/v1/health` — the same liveness answer under the API prefix, for a shared domain where
+  the web app owns `/health` and only `/api/*` reaches this host. Liveness only: readiness names
+  internal dependencies and stays at the root. Excluded from `openapi.json` (operational, not
+  client contract).
+
+Every `/api/*` response is JSON regardless of the `Accept` header (`ForceJsonResponses`, global
+middleware): without it, a request lacking `Accept: application/json` to an `auth:sanctum` or
+`verified` route was a 500, because the framework redirects such requests to `login` /
+`verification.notice` routes this API does not define.
 - `routes/api/v1/plans.php` is an intentional empty stub; the plans surface is Wave 2.
 
 `DELETE /me` is deliberately *not* behind the `verified` middleware: App Store Review Guideline
