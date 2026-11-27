@@ -42,6 +42,10 @@ type PlanInvitationPageBody =
   paths['/invitations']['get']['responses'][200]['content']['application/json'];
 type PlanInvitationItem = PlanInvitationPageBody['data'][number];
 
+type PendingInvitationPageBody =
+  paths['/plans/{plan}/invitations']['get']['responses'][200]['content']['application/json'];
+type PendingInvitationItem = PendingInvitationPageBody['data'][number];
+
 /** Every timestamp this API returns, in the one format it returns them in - see plans.ts. */
 const apiTimestamp = z.iso.datetime({ offset: true });
 
@@ -158,6 +162,31 @@ export const PlanInvitationPageSchema = z.object({
 
 export type _PlanInvitationPageAcceptsListResponse = Expect<
   WireEquivalent<PlanInvitationPageBody, z.input<typeof PlanInvitationPageSchema>>
+>;
+
+/**
+ * Mirrors PendingInvitationResource::toArray(): one pending direct invitation as the Plan's
+ * owner or admin sees it (GET /plans/{plan}/invitations). Display name only, never an email.
+ * DELETE /plans/{plan}/invitations/{invitee} cancels one and returns 204.
+ */
+export const PendingInvitationResourceSchema = z.object({
+  user_id: z.uuid(),
+  display_name: z.string(),
+  invited_at: apiTimestamp,
+});
+
+export type _PendingInvitationAcceptsListItem = Expect<
+  WireEquivalent<PendingInvitationItem, z.input<typeof PendingInvitationResourceSchema>>
+>;
+
+/** The cursor envelope for GET /plans/{plan}/invitations. */
+export const PendingInvitationPageSchema = z.object({
+  data: z.array(PendingInvitationResourceSchema),
+  meta: z.object({ next_cursor: z.string().nullable() }),
+});
+
+export type _PendingInvitationPageAcceptsListResponse = Expect<
+  WireEquivalent<PendingInvitationPageBody, z.input<typeof PendingInvitationPageSchema>>
 >;
 
 type CreateGroupBody = NonNullable<

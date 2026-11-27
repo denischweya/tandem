@@ -55,6 +55,8 @@ export {
   AddedPlanMembersResourceSchema,
   PlanInvitationResourceSchema,
   PlanInvitationPageSchema,
+  PendingInvitationResourceSchema,
+  PendingInvitationPageSchema,
   CreateGroupRequestSchema,
   UpdateGroupRequestSchema,
   AddGroupMembersRequestSchema,
