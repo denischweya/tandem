@@ -6,6 +6,7 @@ import {
   AddedPlanMembersResourceSchema,
   CreateGroupRequestSchema,
   GroupPageSchema,
+  PendingInvitationPageSchema,
   PersonPageSchema,
   PlanInvitationPageSchema,
   UpdateGroupRequestSchema,
@@ -137,5 +138,21 @@ describe('response schemas', () => {
         meta: { next_cursor: null },
       }).success,
     ).toBe(true);
+  });
+
+  it("parses an organiser's pending-invitations page, and refuses an email in a row", () => {
+    const row = {
+      user_id: id(3),
+      display_name: 'Amina',
+      invited_at: '2026-05-01T10:00:00.000+00:00',
+    };
+    expect(
+      PendingInvitationPageSchema.safeParse({ data: [row], meta: { next_cursor: null } }).success,
+    ).toBe(true);
+    expect(
+      PendingInvitationPageSchema.shape.data.element
+        .strict()
+        .safeParse({ ...row, email: 'amina@example.test' }).success,
+    ).toBe(false);
   });
 });
