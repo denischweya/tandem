@@ -5,7 +5,11 @@ declare(strict_types=1);
 use App\Application\Auth\InvalidCredentials;
 use App\Application\Auth\InvalidPasswordResetToken;
 use App\Application\Auth\InvalidRefreshToken;
+use App\Application\Groups\GroupLimitReached;
+use App\Application\Groups\GroupMemberNotFound;
+use App\Application\Groups\GroupNotFound;
 use App\Application\Plans\ActorEmailNotVerified;
+use App\Application\Plans\InvitationNotFound;
 use App\Application\Plans\InviteNotUsable;
 use App\Application\Plans\NotMessageAuthor;
 use App\Application\Plans\OwnerCannotLeave;
@@ -121,6 +125,14 @@ function refusalBodyTable(): array
         // every other row above except NotMessageAuthor, this class carries no dontReport()
         // entry, which the fourth test below asserts rather than assumes.
         OwnerInviteNotAcceptable::class => [409, '{"message":"This invite cannot be accepted because it would make you a second owner of this Plan."}'],
+        // People and groups (backend/docs/people-groups-api.md): all four silenced, compact,
+        // one body each. GroupNotFound is PlanNotVisible's shape for a Group - one answer for a
+        // malformed id, an unknown one and someone else's - and InvitationNotFound is
+        // InviteNotUsable's for a pending direct invitation.
+        GroupNotFound::class => [404, '{"message":"Group not found."}'],
+        GroupMemberNotFound::class => [404, '{"message":"That person is not in this group."}'],
+        GroupLimitReached::class => [409, '{"message":"You already have the maximum number of groups. Delete one to create another."}'],
+        InvitationNotFound::class => [404, '{"message":"That invitation is no longer available."}'],
     ];
 }
 
@@ -385,8 +397,8 @@ it('renders exactly one compact body for every application exception', function 
     // shape - but the counter is here because every derived loop in this section carries one,
     // and because it names the arithmetic: Wave 1a's 3, plus this section's own 8, plus the
     // AcceptInvite lock-race fix's 1, plus the chat feature's own 2 (PlanMessageNotFound,
-    // NotMessageAuthor).
-    expect($checked)->toBe(14);
+    // NotMessageAuthor), plus the people-and-groups wave's 4.
+    expect($checked)->toBe(18);
 });
 
 it('registers exactly one render closure for every application exception', function (): void {
@@ -405,7 +417,7 @@ it('registers exactly one render closure for every application exception', funct
         $checked++;
     }
 
-    expect($checked)->toBe(14);
+    expect($checked)->toBe(18);
 });
 
 it('covers every application exception class on disk', function (): void {
@@ -430,7 +442,7 @@ it('covers every application exception class on disk', function (): void {
     // no longer exists fails. The two sides cannot be emptied together, because $tabulated is
     // a literal in this file and $onDisk is read off the filesystem.
     expect($onDisk)->toBe($tabulated);
-    expect($onDisk)->toHaveCount(14);
+    expect($onDisk)->toHaveCount(18);
 });
 
 it('reports none of the refusals marked silent in bootstrap/app.php, reports the ones that are not, and still reports a genuine error', function (): void {
@@ -456,7 +468,7 @@ it('reports none of the refusals marked silent in bootstrap/app.php, reports the
         $checked++;
     }
 
-    expect($checked)->toBe(12);
+    expect($checked)->toBe(16);
     expect(capturedLogRecords($logs))->toBe([]);
 
     // Exactly two application exceptions are deliberately reportable, in refusalBodyTable()'s

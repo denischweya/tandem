@@ -146,17 +146,24 @@ it('throttles exactly six routes, and every limiter they name is registered', fu
     // the chat feature's own additions to §13's set, not extras outside it - both are the same
     // "limit the write, not the read" shape as plans-create and plan-invites).
     //
-    // AN EIGHTH ROW HERE IS NOT A TEST FAILURE TO BE FIXED BY EDITING THIS LIST. It means a rate
+    // The people-and-groups wave adds three rows (backend/docs/people-groups-api.md records the
+    // decision): groups-write on the two Group inserts, and plan-invites reused on
+    // POST /plans/{plan}/members because a direct add is an invitation.
+    //
+    // AN ELEVENTH ROW HERE IS NOT A TEST FAILURE TO BE FIXED BY EDITING THIS LIST. It means a rate
     // limit landed without a §13 decision; amend §13 first, then this literal.
     expect($throttled)->toBe([
         ['auth.forgot-password', 'api/v1/auth/forgot-password', 'auth-forgot-password'],
         ['auth.register', 'api/v1/auth/register', 'auth-register'],
+        ['groups.members.store', 'api/v1/groups/{group}/members', 'groups-write'],
+        ['groups.store', 'api/v1/groups', 'groups-write'],
         ['invites.preview', 'api/v1/invites/{token}', 'invite-lookup'],
         ['plans.invites.store', 'api/v1/plans/{plan}/invites', 'plan-invites'],
+        ['plans.members.store', 'api/v1/plans/{plan}/members', 'plan-invites'],
         ['plans.messages.reactions.store', 'api/v1/plans/{plan}/messages/{message}/reactions', 'chat-react'],
         ['plans.messages.store', 'api/v1/plans/{plan}/messages', 'chat-send'],
         ['plans.store', 'api/v1/plans', 'plans-create'],
-    ], 'spec §8.2 and §13: seven throttled routes in the whole API, five of the limiters new since Wave 1a');
+    ], 'spec §8.2 and §13, plus the people-and-groups wave: ten throttled routes in the whole API');
 
     // A route may name a limiter nobody registered. Laravel's answer is
     // MissingRateLimiterException - "Rate limiter [<name>] is not defined." from

@@ -255,6 +255,20 @@ function planRoleMatrix(): array
         // on that pair and `invited` has exactly two reachable values:
         // InvitePlanMemberRequest's rule is in:admin,member, so role=owner is a 422 that never
         // reaches the predicate. Two cases x three actor roles is all six reachable pairs.
+        // People and groups: adding someone the actor already shares a Plan with. The '{target}'
+        // placeholder is replaced with the target's id by the sweep below, because a static
+        // payload cannot name a user created per run. targetMember is already active, so an
+        // allowed answer is the 200 with them reported unchanged - the matrix is about who may
+        // ask, and AddPlanMembersTest covers what asking writes.
+        'post /plans/{plan}/members' => [
+            'expectedCases' => 1,
+            'cases' => [[
+                'case' => 'add people from the actor\'s People',
+                'target' => 'member',
+                'payload' => ['user_ids' => ['{target}']],
+                'expect' => ['owner' => 'allowed', 'admin' => 'allowed', 'member' => 'unauthorized'],
+            ]],
+        ],
         'post /plans/{plan}/invites' => [
             'expectedCases' => 2,
             'cases' => [
@@ -438,7 +452,7 @@ it('covers every Plan route in the role matrix', function (): void {
 
     expect($unrowed)->toBeEmpty('Plan routes with no planRoleMatrix() entry: '.implode(', ', $unrowed));
     expect($stale)->toBeEmpty('planRoleMatrix() entries naming no Plan route: '.implode(', ', $stale));
-    expect($keys)->toHaveCount(20);
+    expect($keys)->toHaveCount(21);
 
     $cases = 0;
 
@@ -627,7 +641,7 @@ it('covers every Plan route in the role matrix', function (): void {
     // three routes with no role check carry none, and so do the author-only edit/delete
     // message routes. The grand total is the floor under every route at once: a matrix whose
     // lists were all emptied fails here even where no pair obligation applies.
-    expect($cases)->toBe(21);
+    expect($cases)->toBe(22);
 });
 
 it('answers 403 for every role the matrix forbids and 200, 201 or 204 for every role it allows', function (): void {
@@ -697,7 +711,12 @@ it('answers 403 for every role the matrix forbids and 200, 201 or 204 for every 
                 // the first is authenticated as the owner. Step C6 is the observation.
                 forgetAuthenticatedUser();
 
-                $response = withToken($tokens[$role])->json(strtoupper($method), $uri, $case['payload']);
+                $payload = array_map(
+                    fn (mixed $value): mixed => $value === ['{target}'] ? [$target->id] : $value,
+                    $case['payload'],
+                );
+
+                $response = withToken($tokens[$role])->json(strtoupper($method), $uri, $payload);
 
                 $status = $response->getStatusCode();
 
@@ -718,5 +737,5 @@ it('answers 403 for every role the matrix forbids and 200, 201 or 204 for every 
 
     // 21 cases x 3 roles. A filter that matched no routes, or a matrix whose lists were all
     // emptied, fails here rather than passing green with nothing asserted.
-    expect($checked)->toBe(63);
+    expect($checked)->toBe(66);
 });
