@@ -58,3 +58,17 @@ export {
   RespondToSuggestionRequestSchema,
   ConfirmSuggestionRequestSchema,
 } from './validation/scheduling';
+export {
+  PersonResourceSchema,
+  PersonPageSchema,
+  GroupMemberResourceSchema,
+  GroupResourceSchema,
+  GroupPageSchema,
+  AddedPlanMembersResourceSchema,
+  PlanInvitationResourceSchema,
+  PlanInvitationPageSchema,
+  CreateGroupRequestSchema,
+  UpdateGroupRequestSchema,
+  AddGroupMembersRequestSchema,
+  AddPlanMembersRequestSchema,
+} from './validation/people';
