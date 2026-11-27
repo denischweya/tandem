@@ -2,7 +2,8 @@ import { z } from 'zod';
 
 import type { paths } from '../types/api';
 
-import type { Expect, WireEquivalent } from './assignability';
+import type { Equivalent, Expect, WireEquivalent } from './assignability';
+import { ErrorMessageSchema } from './plans';
 
 /**
  * Hand-written request validators for the auth surface, each one proved against the
@@ -308,4 +309,52 @@ export const VerifyEmailSchema = z.object({
 
 export type _VerifyEmailMatchesApi = Expect<
   WireEquivalent<z.infer<typeof VerifyEmailSchema>, VerifyEmailQuery>
+>;
+
+type ResendVerificationOperation = paths['/auth/email/verification-notification']['post'];
+type ResendVerificationResponses = ResendVerificationOperation['responses'];
+type SuccessStatusOf<R> = {
+  [K in keyof R]: K extends 200 | 201 | 202 | 203 | 204 | 205 | 206 ? K : never;
+}[keyof R];
+
+/**
+ * POST /auth/email/verification-notification - resend the verification email for the
+ * signed-in user. No request body and no response body: the STATUS is the whole answer.
+ *
+ *   202  a fresh email was queued
+ *   204  the address is already verified; nothing was sent (refresh the user)
+ *   429  rate limited (1/minute, 6/hour per user); the body is ErrorMessageSchema and the
+ *        Retry-After header carries the seconds to wait
+ *
+ * A resend does not invalidate earlier links: they are stateless signed URLs, each valid
+ * until its own 24-hour expiry.
+ */
+export const ResendVerificationStatusSchema = z.union([z.literal(202), z.literal(204)]);
+
+// The success statuses the contract declares are exactly these two - a third 2xx upstream,
+// or either one disappearing, stops this compiling.
+export type _ResendVerificationStatusesMatchApi = Expect<
+  Equivalent<
+    z.infer<typeof ResendVerificationStatusSchema>,
+    SuccessStatusOf<ResendVerificationResponses>
+  >
+>;
+
+// Body-less in both directions: no request body to send, and no content on either success.
+export type _ResendVerificationHasNoRequestBody = Expect<
+  Equivalent<ResendVerificationOperation['requestBody'], undefined>
+>;
+export type _ResendVerificationSuccessesHaveNoContent = Expect<
+  Equivalent<
+    ResendVerificationResponses[202]['content'] | ResendVerificationResponses[204]['content'],
+    undefined
+  >
+>;
+
+// The 429 body is the common { message } refusal.
+export type _ResendVerificationTooManyIsErrorMessage = Expect<
+  WireEquivalent<
+    ResendVerificationResponses[429]['content']['application/json'],
+    z.input<typeof ErrorMessageSchema>
+  >
 >;
