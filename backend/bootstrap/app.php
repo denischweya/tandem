@@ -19,6 +19,7 @@ use App\Application\Plans\PlanNotEditable;
 use App\Application\Plans\PlanNotInvitable;
 use App\Application\Plans\PlanNotVisible;
 use App\Application\Scheduling\AvailabilitySuggestionNotFound;
+use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Middleware\ForceJsonResponses;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
 use Illuminate\Foundation\Application;
@@ -37,6 +38,15 @@ return Application::configure(basePath: dirname(__DIR__))
             // Operational endpoints answer at the root: the test asserts /health,
             // not /api/v1/health. Monitoring should not have to know the API version.
             Route::middleware('api')->group(__DIR__.'/../routes/api/v1/ops.php');
+
+            // ...and liveness ALSO answers under the API prefix, for deployments where the web
+            // app owns /health on a shared domain and only /api/* reaches this host. Liveness
+            // only: readiness names internal dependencies and stays at the root, off the
+            // public API surface. Same controller, same body.
+            Route::prefix('api/v1')
+                ->middleware('api')
+                ->get('/health', [HealthController::class, 'live'])
+                ->name('api.health');
 
             Route::prefix('api/v1')
                 ->middleware('api')

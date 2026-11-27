@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use Dedoc\Scramble\Attributes\ExcludeRouteFromDocs;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
@@ -11,6 +12,12 @@ use Throwable;
 
 final class HealthController
 {
+    // Excluded from the OpenAPI document: this action also answers GET /api/v1/health (see
+    // bootstrap/app.php), which falls under Scramble's api_path, and an uptime probe is
+    // operational surface, not client contract - the root /health and /ready never appeared
+    // in the document either. Its body is deliberately not the `data` envelope every client
+    // resource uses, so documenting it would only add an exception to the contract tests.
+    #[ExcludeRouteFromDocs]
     public function live(): JsonResponse
     {
         return new JsonResponse(['status' => 'ok']);

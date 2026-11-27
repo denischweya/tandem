@@ -16,6 +16,7 @@ use App\Models\PlanInvite;
 use App\Models\PlanMember;
 use App\Models\PlanMessage;
 use App\Models\User;
+use Dedoc\Scramble\Attributes\ExcludeRouteFromDocs;
 use Illuminate\Contracts\Translation\Translator;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route as RoutingRoute;
@@ -479,7 +480,8 @@ function recordingFailClosure(array &$failures): Closure
 }
 
 /**
- * Every route the API publishes under api/v1, as [method, path-as-written-in-the-document, route].
+ * Every route the API publishes under api/v1, as [method, path-as-written-in-the-document, route],
+ * minus any action marked #[ExcludeRouteFromDocs].
  *
  * Read off Laravel's route table rather than off openapi.json, so an endpoint added without
  * regenerating fails the assertions that use this instead of being skipped by them. The `api/v1`
@@ -503,6 +505,21 @@ function documentedRoutes(): array
 
         if (! str_starts_with($uri, 'api/v1/')) {
             continue;
+        }
+
+        // An action carrying Scramble's #[ExcludeRouteFromDocs] is deliberately not part of the
+        // published contract - today only GET /api/v1/health, an uptime probe (see
+        // HealthController::live()). Read off the attribute itself, not a path list, so a route
+        // added without regenerating still fails the assertions built on this helper.
+        $action = $route->getActionName();
+
+        if (str_contains($action, '@')) {
+            [$class, $actionMethod] = explode('@', $action, 2);
+
+            if (method_exists($class, $actionMethod)
+                && (new ReflectionMethod($class, $actionMethod))->getAttributes(ExcludeRouteFromDocs::class) !== []) {
+                continue;
+            }
         }
 
         foreach ($route->methods() as $method) {

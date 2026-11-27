@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use function Pest\Laravel\get;
 use function Pest\Laravel\getJson;
 
 it('reports liveness without touching dependencies', function (): void {
@@ -50,4 +51,21 @@ it('does not leak infrastructure detail in readiness', function (): void {
         expect(str_contains($body, $needle))
             ->toBeFalse("Readiness response leaked infrastructure detail: {$needle}");
     }
+});
+
+it('also reports liveness under the API prefix, for a shared domain where the web app owns /health', function (): void {
+    getJson('/api/v1/health')
+        ->assertOk()
+        ->assertExactJson(['status' => 'ok']);
+});
+
+it('answers liveness under the API prefix without an Accept header, the way uptime monitors send it', function (): void {
+    get('/api/v1/health')
+        ->assertOk()
+        ->assertHeader('Content-Type', 'application/json')
+        ->assertExactJson(['status' => 'ok']);
+});
+
+it('keeps readiness off the API prefix: it names internal dependencies', function (): void {
+    getJson('/api/v1/ready')->assertNotFound();
 });
