@@ -146,7 +146,8 @@ final readonly class RecordActivity
             ActivityType::MemberLeft,
             ActivityType::MemberRemoved,
             ActivityType::MemberAdded,
-            ActivityType::MemberDeclined => [self::SUBJECT_USER, []],
+            ActivityType::MemberDeclined,
+            ActivityType::InvitationCancelled => [self::SUBJECT_USER, []],
 
             ActivityType::MemberRoleChanged => [self::SUBJECT_USER, ['from', 'to']],
 

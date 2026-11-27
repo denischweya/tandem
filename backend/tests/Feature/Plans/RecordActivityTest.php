@@ -283,6 +283,7 @@ it('writes a row for every activity type, with the shape section 11.1 gives it',
         'event.cancelled' => [RecordActivity::SUBJECT_EVENT, $plan->id, []],
         'member.added' => [RecordActivity::SUBJECT_USER, $actor->id, []],
         'member.declined' => [RecordActivity::SUBJECT_USER, $actor->id, []],
+        'invitation.cancelled' => [RecordActivity::SUBJECT_USER, $actor->id, []],
     ];
 
     expect(array_map(fn (ActivityType $type) => $type->value, ActivityType::cases()))
@@ -294,13 +295,14 @@ it('writes a row for every activity type, with the shape section 11.1 gives it',
         $record->execute($plan->id, $actor->id, $type, $subjectType, $subjectId, $metadata);
     }
 
-    assertDatabaseCount('plan_activity', 14);
+    assertDatabaseCount('plan_activity', 15);
 
     expect(PlanActivity::query()->orderBy('activity_type')->pluck('activity_type')->all())
         ->toBe([
             'event.cancelled',
             'event.confirmed',
             'event.rescheduled',
+            'invitation.cancelled',
             'invite.revoked',
             'member.added',
             'member.declined',
@@ -329,6 +331,7 @@ it('writes a row for every activity type, with the shape section 11.1 gives it',
             'event.cancelled' => 'PlanEvent',
             'event.confirmed' => 'PlanEvent',
             'event.rescheduled' => 'PlanEvent',
+            'invitation.cancelled' => 'User',
             'invite.revoked' => 'PlanInvite',
             'member.added' => 'User',
             'member.declined' => 'User',
