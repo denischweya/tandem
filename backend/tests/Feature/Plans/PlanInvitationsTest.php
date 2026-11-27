@@ -7,10 +7,8 @@ use App\Domain\Plans\MemberRole;
 use App\Domain\Plans\MemberStatus;
 use App\Domain\Shared\Clock;
 use App\Domain\Shared\FrozenClock;
-use App\Models\Plan;
 use App\Models\PlanActivity;
 use App\Models\PlanMember;
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -19,20 +17,6 @@ use function Pest\Laravel\getJson;
 use function Pest\Laravel\withToken;
 
 uses(RefreshDatabase::class);
-
-/** An `invited` row, as POST /plans/{plan}/members writes it. */
-function pendingInvitation(Plan $plan, User $user, string $at = '2026-02-01 10:00:00+00'): PlanMember
-{
-    return PlanMember::factory()->create([
-        'plan_id' => $plan->id,
-        'user_id' => $user->id,
-        'role' => MemberRole::Member->value,
-        'status' => MemberStatus::Invited->value,
-        'joined_at' => null,
-        'created_at' => $at,
-        'updated_at' => $at,
-    ]);
-}
 
 it('needs authentication', function (): void {
     getJson('/api/v1/invitations')->assertUnauthorized();

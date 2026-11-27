@@ -669,6 +669,8 @@ function planRoutePayloads(): array
         'post /plans/{plan}/members' => ['user_ids' => ['{user}']],
         'get /plans/{plan}/invites' => [],
         'delete /plans/{plan}/invites/{invite}' => [],
+        'get /plans/{plan}/invitations' => [],
+        'delete /plans/{plan}/invitations/{invitee}' => [],
         // size:64 is JoinPlanRequest's rule, so a shorter value answers 422 before the
         // credential is ever looked up. This route is outside the non-member and ordering
         // suites (§17.2) and the row exists so that the key set stays complete.
@@ -737,7 +739,9 @@ function planRoutePayload(string $key, array $substitutions = []): array
  * the same fixture serve both a non-member suite (whose caller is a THIRD party, authenticated
  * separately) and an owner-side control.
  *
- * @return array{Plan, User, PlanInvite, PlanMessage}
+ * $invitee has a pending direct invitation (`invited` row) to $plan, for the {invitee} routes.
+ *
+ * @return array{Plan, User, PlanInvite, PlanMessage, User}
  */
 function refusalFixture(User $owner): array
 {
@@ -761,7 +765,12 @@ function refusalFixture(User $owner): array
     $message->body = 'A message the refusal suites probe.';
     $message->save();
 
-    return [$plan, $activeMember, $invite, $message];
+    // A pending direct invitation, for the {invitee} routes (GET/DELETE
+    // /plans/{plan}/invitations): an `invited` row, which grants no access.
+    $invitee = User::factory()->hasProfile()->create();
+    pendingInvitation($plan, $invitee);
+
+    return [$plan, $activeMember, $invite, $message, $invitee];
 }
 
 /**
@@ -897,4 +906,18 @@ function pluckJson(TestResponse $response, string $path, string $field): array
     }
 
     return array_values(array_map(fn (mixed $row): mixed => is_array($row) ? ($row[$field] ?? null) : null, $rows));
+}
+
+/** An `invited` row, as POST /plans/{plan}/members writes it. */
+function pendingInvitation(Plan $plan, User $user, string $at = '2026-02-01 10:00:00+00'): PlanMember
+{
+    return PlanMember::factory()->create([
+        'plan_id' => $plan->id,
+        'user_id' => $user->id,
+        'role' => MemberRole::Member->value,
+        'status' => MemberStatus::Invited->value,
+        'joined_at' => null,
+        'created_at' => $at,
+        'updated_at' => $at,
+    ]);
 }
