@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import type { paths } from '../types/api';
 
-import type { Expect, WireEquivalent } from './assignability';
+import type { Equivalent, Expect, WireEquivalent } from './assignability';
 
 /**
  * Hand-written parsers for the scheduling surface - device busy blocks, availability searches,
@@ -23,8 +23,10 @@ import type { Expect, WireEquivalent } from './assignability';
  * the device's clock would disagree with the server near the boundary, which is worse than not
  * checking. The schemas below check only what is clock-free.
  *
- * NO SCHEMA FOR CANCELLING THE EVENT. `DELETE /plans/{plan}/event` takes no body and returns
- * 204 - chat.ts's "NO SCHEMA FOR DELETING" reason.
+ * NO SCHEMA FOR CANCELLING THE EVENT OR WITHDRAWING BUSY BLOCKS. `DELETE /plans/{plan}/event`
+ * and `DELETE /me/busy-blocks` take no body and return 204 - chat.ts's "NO SCHEMA FOR DELETING"
+ * reason. The withdrawal gets a type-only proof below instead, because its being bodyless is
+ * the point: "withdraw" must never grow a payload that would make it a second, ambiguous sync.
  *
  * NOTHING HERE NAMES A MEMBER. Suggestions publish counts and tallies only, plus the viewer's
  * own response; there is no field from which a client could learn who else is busy or who
@@ -334,4 +336,18 @@ export const ConfirmSuggestionRequestSchema = z.object({
 
 export type _ConfirmSuggestionMatchesApi = Expect<
   WireEquivalent<z.infer<typeof ConfirmSuggestionRequestSchema>, ConfirmSuggestionBody>
+>;
+
+/**
+ * DELETE /me/busy-blocks - withdraw every synced device block and the synced window, so the
+ * caller counts as "unknown" (never free) until their next sync. No request body, and a 204
+ * with no content; both halves are pinned here so either changing upstream fails the build.
+ */
+type WithdrawBusyBlocksOperation = paths['/me/busy-blocks']['delete'];
+
+export type _WithdrawBusyBlocksTakesNoBody = Expect<
+  Equivalent<WithdrawBusyBlocksOperation['requestBody'], undefined>
+>;
+export type _WithdrawBusyBlocksAnswersNoContent = Expect<
+  Equivalent<WithdrawBusyBlocksOperation['responses'][204]['content'], undefined>
 >;
