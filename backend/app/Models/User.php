@@ -73,6 +73,16 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Google and Apple accounts that can sign in as this user (ADR 0008).
+     *
+     * @return HasMany<OAuthIdentity, $this>
+     */
+    public function oauthIdentities(): HasMany
+    {
+        return $this->hasMany(OAuthIdentity::class);
+    }
+
+    /**
      * Plans this user OWNS, not Plans they are in - plans.owner_id, which is NOT NULL with
      * RESTRICT, so this relation is also the set spec §9.3 step 2 has to empty before the
      * account can ever be hard-deleted. Memberships are planMemberships() below.
