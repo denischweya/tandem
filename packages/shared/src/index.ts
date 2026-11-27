@@ -46,3 +46,15 @@ export {
   EditMessageRequestSchema,
   AddReactionRequestSchema,
 } from './validation/chat';
+export {
+  BusyBlockResourceSchema,
+  BusyScheduleResourceSchema,
+  AvailabilitySuggestionResourceSchema,
+  AvailabilitySuggestionListSchema,
+  AvailabilitySearchResourceSchema,
+  PlanEventResourceSchema,
+  SyncBusyBlocksRequestSchema,
+  SearchAvailabilityRequestSchema,
+  RespondToSuggestionRequestSchema,
+  ConfirmSuggestionRequestSchema,
+} from './validation/scheduling';
