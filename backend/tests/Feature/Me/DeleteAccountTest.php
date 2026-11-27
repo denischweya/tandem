@@ -195,14 +195,14 @@ it('resolves every group it owns in one pass, not just the first', function (): 
     $successor = User::factory()->hasProfile()->create();
 
     $shared = Group::factory()->create(['owner_id' => $owner->id]);
-    GroupMember::create(['group_id' => $shared->id, 'user_id' => $owner->id, 'created_at' => '2026-01-01', 'updated_at' => '2026-01-01']);
-    GroupMember::create(['group_id' => $shared->id, 'user_id' => $successor->id, 'created_at' => '2026-02-01', 'updated_at' => '2026-02-01']);
+    GroupMember::factory()->create(['group_id' => $shared->id, 'user_id' => $owner->id, 'created_at' => '2026-01-01', 'updated_at' => '2026-01-01']);
+    GroupMember::factory()->create(['group_id' => $shared->id, 'user_id' => $successor->id, 'created_at' => '2026-02-01', 'updated_at' => '2026-02-01']);
 
     // Two sole-member Groups, for the reason the Plan test above records: it makes a `break`
     // substituted for the delete branch's `continue` fail in every possible row order.
     foreach (['2026-01-01', '2026-01-02'] as $created) {
         $solo = Group::factory()->create(['owner_id' => $owner->id]);
-        GroupMember::create(['group_id' => $solo->id, 'user_id' => $owner->id, 'created_at' => $created, 'updated_at' => $created]);
+        GroupMember::factory()->create(['group_id' => $solo->id, 'user_id' => $owner->id, 'created_at' => $created, 'updated_at' => $created]);
     }
 
     withToken($access)->deleteJson('/api/v1/me')->assertNoContent();
@@ -234,9 +234,9 @@ it('transfers group ownership to the longest-standing remaining member', functio
     $older = User::factory()->hasProfile()->create();
 
     $group = Group::factory()->create(['owner_id' => $owner->id]);
-    GroupMember::create(['group_id' => $group->id, 'user_id' => $owner->id, 'created_at' => '2026-01-01', 'updated_at' => '2026-01-01']);
-    GroupMember::create(['group_id' => $group->id, 'user_id' => $newer->id, 'created_at' => '2026-03-01', 'updated_at' => '2026-03-01']);
-    GroupMember::create(['group_id' => $group->id, 'user_id' => $older->id, 'created_at' => '2026-02-01', 'updated_at' => '2026-02-01']);
+    GroupMember::factory()->create(['group_id' => $group->id, 'user_id' => $owner->id, 'created_at' => '2026-01-01', 'updated_at' => '2026-01-01']);
+    GroupMember::factory()->create(['group_id' => $group->id, 'user_id' => $newer->id, 'created_at' => '2026-03-01', 'updated_at' => '2026-03-01']);
+    GroupMember::factory()->create(['group_id' => $group->id, 'user_id' => $older->id, 'created_at' => '2026-02-01', 'updated_at' => '2026-02-01']);
 
     withToken($access)->deleteJson('/api/v1/me')->assertNoContent();
 
@@ -249,7 +249,7 @@ it('deletes a sole-member group and leaves its plans intact with group_id cleare
     [$owner, , $access] = signIn();
 
     $group = Group::factory()->create(['owner_id' => $owner->id]);
-    GroupMember::create(['group_id' => $group->id, 'user_id' => $owner->id, 'created_at' => now(), 'updated_at' => now()]);
+    GroupMember::factory()->create(['group_id' => $group->id, 'user_id' => $owner->id, 'created_at' => now(), 'updated_at' => now()]);
 
     $survivor = User::factory()->hasProfile()->create();
     $plan = Plan::factory()->create(['owner_id' => $survivor->id, 'group_id' => $group->id]);
@@ -428,8 +428,8 @@ it('does not hand a group to a soft-deleted member', function (): void {
     $departed = User::factory()->hasProfile()->create();
 
     $group = Group::factory()->create(['owner_id' => $owner->id]);
-    GroupMember::create(['group_id' => $group->id, 'user_id' => $owner->id, 'created_at' => '2026-01-01 00:00:00']);
-    GroupMember::create(['group_id' => $group->id, 'user_id' => $departed->id, 'created_at' => '2026-02-01 00:00:00']);
+    GroupMember::factory()->create(['group_id' => $group->id, 'user_id' => $owner->id, 'created_at' => '2026-01-01 00:00:00']);
+    GroupMember::factory()->create(['group_id' => $group->id, 'user_id' => $departed->id, 'created_at' => '2026-02-01 00:00:00']);
 
     $departed->delete();
 
@@ -446,9 +446,9 @@ it('does not hand a group to a suspended member', function (): void {
     $usable = User::factory()->hasProfile()->create();
 
     $group = Group::factory()->create(['owner_id' => $owner->id]);
-    GroupMember::create(['group_id' => $group->id, 'user_id' => $owner->id, 'created_at' => '2026-01-01 00:00:00']);
-    GroupMember::create(['group_id' => $group->id, 'user_id' => $suspended->id, 'created_at' => '2026-02-01 00:00:00']);
-    GroupMember::create(['group_id' => $group->id, 'user_id' => $usable->id, 'created_at' => '2026-05-01 00:00:00']);
+    GroupMember::factory()->create(['group_id' => $group->id, 'user_id' => $owner->id, 'created_at' => '2026-01-01 00:00:00']);
+    GroupMember::factory()->create(['group_id' => $group->id, 'user_id' => $suspended->id, 'created_at' => '2026-02-01 00:00:00']);
+    GroupMember::factory()->create(['group_id' => $group->id, 'user_id' => $usable->id, 'created_at' => '2026-05-01 00:00:00']);
 
     withToken($access)->deleteJson('/api/v1/me')->assertNoContent();
 
@@ -468,8 +468,8 @@ it('leaves no purgeable user owning a plan or a group, which is what makes the p
     member($plan, $departed, MemberRole::Admin, '2026-02-01 00:00:00');
 
     $group = Group::factory()->create(['owner_id' => $owner->id]);
-    GroupMember::create(['group_id' => $group->id, 'user_id' => $owner->id, 'created_at' => '2026-01-01 00:00:00']);
-    GroupMember::create(['group_id' => $group->id, 'user_id' => $departed->id, 'created_at' => '2026-02-01 00:00:00']);
+    GroupMember::factory()->create(['group_id' => $group->id, 'user_id' => $owner->id, 'created_at' => '2026-01-01 00:00:00']);
+    GroupMember::factory()->create(['group_id' => $group->id, 'user_id' => $departed->id, 'created_at' => '2026-02-01 00:00:00']);
 
     withToken($access)->deleteJson('/api/v1/me')->assertNoContent();
 
