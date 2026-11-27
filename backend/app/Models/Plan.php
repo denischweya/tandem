@@ -119,7 +119,7 @@ final class Plan extends Model
     /**
      * Nullable, and that is the whole point of the column: a Plan need not come from a
      * Group, and deleting a Group sets this to NULL rather than deleting the Plan - which is
-     * what makes §9.3 step 3's "delete a Group nobody is left in" safe. See the migration.
+     * what makes DeleteAccount's step 3 (deleting every Group the departing user owns) safe. See the migration.
      *
      * @return BelongsTo<Group, $this>
      */

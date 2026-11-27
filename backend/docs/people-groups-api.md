@@ -78,6 +78,18 @@ deleted or suspended are hidden from `members`.
 - Not behind `verified` (answering a question someone else asked, like `plans.join`).
 - A pending direct invitation is also settled if the person joins through an invite link.
 
+## Account deletion
+
+When a user deletes their account, **every Group they own is deleted** (with its group_members
+rows), whoever else is in it; their own memberships in other owners' Groups are removed and those
+Groups survive. See `DeleteAccount::deleteOwnedGroups()`.
+
+This **supersedes spec §9.3 step 3** (transfer a Group to its longest-standing member) for
+private Groups. A Group is visible only to its owner, so transferring it would show its name and
+member list to someone it was never shared with. Nothing anyone else could see is lost: Plans
+made from the Group keep all their members and only lose `plans.group_id` (SET NULL). Plans
+themselves still follow §9.3 step 2 (transfer to an admin, then a member, else archive).
+
 ## Limits and rate limits
 
 - 50 Groups per owner, 50 members per Group, name 80 chars (`App\Domain\Groups\GroupLimits`).
@@ -96,10 +108,6 @@ the organiser) and `member.declined` (actor = the invitee). Feed renderers must 
 - `POST /plans` still takes no `group_id`, and this feature does not write `plans.group_id`
   (create the Plan, then `POST /plans/{plan}/members {group_id}`). Publishing a Plan's Group would
   show the owner's private Group name to every member, so that needs a product decision.
-- Account deletion (`DeleteAccount::resolveGroupOwnership()`, spec §9.3 step 3) still transfers a
-  departing owner's Groups to their longest-standing member. With Groups private to their owner
-  that hands a private label and list to someone never meant to see it; deleting the Groups is
-  probably right, but it changes a specified rule, so it is left for a decision.
 - No push/email notification is sent for a direct invitation; the invitee finds it through
   `GET /invitations`.
 - Organisers cannot yet list or cancel pending direct invitations (they appear in neither

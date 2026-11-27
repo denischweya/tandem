@@ -13,8 +13,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * There is deliberately no joined_at and no status here, unlike plan_members: joining a
- * Group is not a two-step invitation, so created_at IS the join date - which is what
- * DeleteAccount::resolveGroupOwnership() orders by to find the longest-standing member.
+ * Group is not a two-step invitation, so created_at IS the date the owner added them.
  *
  * @property string $id
  * @property string $group_id
