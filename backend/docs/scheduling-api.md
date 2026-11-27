@@ -84,11 +84,16 @@ The engine is `App\Domain\Scheduling\AvailabilityEngine`, a pure function covere
   - On a fall-back day, the same window holds five real hours, and the repeated hour is searched.
 - Candidates that start in the past are dropped.
 
-**How each active member counts for a candidate**
+**Who is counted**
+- Every active member, from their busy blocks.
+- Every person invited to the Plan who has not answered yet (a `plan_members` row with status `invited`), always as **unknown**. They were asked, so leaving them out would overstate a slot ("2 of 2 free" when three people were asked). Their busy blocks are never read before they join. Once they join, the next search counts them from their own data; once they decline, they drop out. Invite links (`plan_invites`) are not people and are not counted.
+- The search's `member_count` is everyone counted; `members_with_data` counts only active members with synced data.
+
+**How each counted person counts for a candidate**
 - **busy**: a hard block overlaps the candidate.
 - **maybe**: only a tentative block overlaps.
 - **free**: the member's synced window covers the whole candidate and no block overlaps it.
-- **unknown**: anything else, including a member who never synced, or a candidate outside their synced window. Missing data is never treated as free.
+- **unknown**: anything else, including a member who never synced, a candidate outside their synced window, or a pending invitee. Missing data is never treated as free.
 
 Intervals are half-open, so a block that ends at 18:00 does not overlap a candidate that starts at 18:00.
 

@@ -37,6 +37,18 @@ final readonly class EloquentSchedulingRepository implements SchedulingRepositor
         return array_values(array_map(fn (mixed $id): string => is_string($id) ? $id : '', $ids));
     }
 
+    public function invitedMemberIds(string $planId): array
+    {
+        $ids = PlanMember::query()
+            ->where('plan_id', $planId)
+            ->where('status', MemberStatus::Invited->value)
+            ->orderBy('id')
+            ->pluck('user_id')
+            ->all();
+
+        return array_values(array_map(fn (mixed $id): string => is_string($id) ? $id : '', $ids));
+    }
+
     public function storeSearch(string $planId, string $actorId, int $durationMinutes, string $timezone, array $parameters, int $memberCount, int $membersWithData, array $candidates): string
     {
         $search = new AvailabilitySearch;

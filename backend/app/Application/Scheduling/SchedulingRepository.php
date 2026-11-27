@@ -19,6 +19,9 @@ interface SchedulingRepository
     /** @return list<string> user ids of the Plan's active members */
     public function activeMemberIds(string $planId): array;
 
+    /** @return list<string> user ids of the people invited to the Plan who have not answered yet */
+    public function invitedMemberIds(string $planId): array;
+
     /**
      * @param  array{dates: list<string>, windows: list<array{start: string, end: string}>}  $parameters
      * @param  list<SlotCandidate>  $candidates  best first; stored with rank 1..n

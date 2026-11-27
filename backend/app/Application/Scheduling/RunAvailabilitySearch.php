@@ -12,6 +12,7 @@ use App\Domain\Plans\PlanPermissions;
 use App\Domain\Plans\PlanStatus;
 use App\Domain\Scheduling\AvailabilityEngine;
 use App\Domain\Scheduling\AvailabilityQuery;
+use App\Domain\Scheduling\MemberCalendar;
 use App\Domain\Scheduling\TimeOfDayWindow;
 use App\Domain\Shared\Clock;
 use App\Models\User;
@@ -25,7 +26,9 @@ use Illuminate\Support\Facades\DB;
  * replaces the suggestion list every member sees, which is an organiser's call.
  *
  * Every active member is scheduled. Their busy blocks feed the engine, which returns counts
- * only; the search and its ranked suggestions are stored, and the newest search is "the"
+ * only. People invited to the Plan who have not answered yet are scheduled too, always as
+ * Unknown: they were asked, so a count that left them out ("2 of 2 free") would overstate the
+ * slot, and their calendars are never read before they join; the search and its ranked suggestions are stored, and the newest search is "the"
  * suggestion list for the Plan - responses to an older search's suggestions stop counting.
  */
 final readonly class RunAvailabilitySearch
@@ -72,12 +75,19 @@ final readonly class RunAvailabilitySearch
             ($last === false ? $this->clock->now() : $last)->modify('+2 days'),
         );
 
+        // Pending invitees take part with no blocks and no coverage window, which the engine
+        // reads as Unknown for every candidate. They are not "members with data".
+        $invitees = array_map(
+            fn (string $id): MemberCalendar => new MemberCalendar($id, []),
+            $this->scheduling->invitedMemberIds($planId),
+        );
+
         $candidates = $this->engine->rank(new AvailabilityQuery(
             $dates,
             $spec->windows,
             $spec->durationMinutes,
             $zone,
-            $calendars,
+            [...$calendars, ...$invitees],
             $this->clock->now(),
             $spec->limit,
         ));
@@ -95,7 +105,7 @@ final readonly class RunAvailabilitySearch
             $spec->durationMinutes,
             $timezone,
             $parameters,
-            count($memberIds),
+            count($memberIds) + count($invitees),
             $membersWithData,
             $candidates,
         ));

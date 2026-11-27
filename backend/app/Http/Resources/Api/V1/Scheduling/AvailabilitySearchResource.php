@@ -12,8 +12,9 @@ use Illuminate\Http\Resources\Json\JsonResource;
 final class AvailabilitySearchResource extends JsonResource
 {
     // dates and time_windows are what was actually searched, after defaults and range
-    // expansion. members_with_data of member_count had synced calendar data; the rest count as
-    // unknown in every suggestion.
+    // expansion. member_count is everyone asked: active members plus pending invitees.
+    // members_with_data of them had synced calendar data; the rest count as unknown in every
+    // suggestion (pending invitees always do).
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {

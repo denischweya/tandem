@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Application\Scheduling\BusyBlockRepository;
 use App\Domain\Plans\MemberRole;
+use App\Domain\Plans\MemberStatus;
 use App\Domain\Scheduling\BusyBlock;
 use App\Domain\Scheduling\BusySource;
 use App\Models\AvailabilitySearch;
@@ -277,4 +278,43 @@ it('counts a member who withdrew their busy data as unknown, not free', function
         ->assertCreated()
         ->json('data');
     expect([$after['members_with_data'], $after['suggestions'][0]['free_count'], $after['suggestions'][0]['unknown_count'], $after['suggestions'][0]['score']])->toBe([2, 2, 1, 75]);
+});
+
+it('counts people invited but not yet joined as unknown, without reading their calendars', function (): void {
+    [$plan, $owner, $admin, $planMember] = schedulingPlan();
+    $invitee = User::factory()->hasProfile()->create();
+    pendingInvitation($plan, $invitee);
+
+    syncedBusy($owner);
+    syncedBusy($admin);
+    syncedBusy($planMember);
+    // A busy invitee would drag the slot down if their blocks were read; they must not be.
+    syncedBusy($invitee, [[17, 22]]);
+
+    $search = withToken(bearerFor($owner))->postJson("/api/v1/plans/{$plan->id}/availability-searches", eveningSearch())
+        ->assertCreated()
+        ->json('data');
+
+    // Everyone asked is counted: three free members and one invitee nobody has data for yet.
+    expect([$search['member_count'], $search['members_with_data']])->toBe([4, 3]);
+    $first = $search['suggestions'][0];
+    expect([$first['free_count'], $first['maybe_count'], $first['busy_count'], $first['unknown_count'], $first['member_count']])
+        ->toBe([3, 0, 0, 1, 4]);
+    // (4 + 4 + 4 + 1) / 16 = 81.
+    expect($first['score'])->toBe(81);
+});
+
+it('stops counting an invitee once they decline or join', function (): void {
+    [$plan, $owner] = schedulingPlan();
+    $invitee = User::factory()->hasProfile()->create();
+    $invitation = pendingInvitation($plan, $invitee);
+    $invitation->status = MemberStatus::Left->value;
+    $invitation->save();
+
+    $search = withToken(bearerFor($owner))->postJson("/api/v1/plans/{$plan->id}/availability-searches", eveningSearch())
+        ->assertCreated()
+        ->json('data');
+
+    expect($search['member_count'])->toBe(3);
+    expect($search['suggestions'][0]['member_count'])->toBe(3);
 });
