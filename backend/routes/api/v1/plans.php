@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\Plans\GetPlanController;
 use App\Http\Controllers\Api\V1\Plans\InvitePlanMemberController;
 use App\Http\Controllers\Api\V1\Plans\ListPlanInvitesController;
 use App\Http\Controllers\Api\V1\Plans\ListPlansController;
+use App\Http\Controllers\Api\V1\Plans\PendingInvitationController;
 use App\Http\Controllers\Api\V1\Plans\PlanActivityController;
 use App\Http\Controllers\Api\V1\Plans\PlanMemberController;
 use App\Http\Controllers\Api\V1\Plans\RevokeInviteController;
@@ -151,6 +152,21 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::delete('/plans/{plan}/invites/{invite}', RevokeInviteController::class)
         ->middleware('verified')
         ->name('plans.invites.destroy');
+
+    // Pending direct invitations, the organisers' side of POST /plans/{plan}/members
+    // (backend/docs/people-groups-api.md). The same gates as plans.invites.index/destroy above,
+    // for their reasons: `verified` because the list is about people who are not members and
+    // cancelling acts on another person and writes invitation.cancelled into the feed; not
+    // throttled, because nothing limits a read or a write behind a role check on a list
+    // already bounded by the plan-invites issuance limit. {invitee} rather than {user}: every
+    // {user} route resolves an active member (PlanMemberNotFound), and this one resolves a
+    // pending invitation, with its own 404 body.
+    Route::get('/plans/{plan}/invitations', [PendingInvitationController::class, 'index'])
+        ->middleware('verified')
+        ->name('plans.invitations.index');
+    Route::delete('/plans/{plan}/invitations/{invitee}', [PendingInvitationController::class, 'destroy'])
+        ->middleware('verified')
+        ->name('plans.invitations.destroy');
 
     // Deliberately NOT behind `verified`, and spec §7.5 is where the decision is argued: the
     // gate covers every Plan route that acts on another member's behalf or creates state other

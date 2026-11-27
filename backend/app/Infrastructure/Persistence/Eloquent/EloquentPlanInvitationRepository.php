@@ -7,6 +7,7 @@ namespace App\Infrastructure\Persistence\Eloquent;
 use App\Application\Plans\CursorPage;
 use App\Application\Plans\InvitationNotFound;
 use App\Application\Plans\PageQuery;
+use App\Application\Plans\PendingInvitationView;
 use App\Application\Plans\PlanInvitationRepository;
 use App\Application\Plans\PlanInvitationView;
 use App\Domain\Plans\MemberStatus;
@@ -21,7 +22,7 @@ final readonly class EloquentPlanInvitationRepository implements PlanInvitationR
 {
     public function findInvitation(string $planId, string $userId, bool $forUpdate = false): PlanMember
     {
-        if (! Str::isUuid($planId) || $planId !== strtolower($planId) || ! Str::isUuid($userId)) {
+        if (! Str::isUuid($planId) || $planId !== strtolower($planId) || ! Str::isUuid($userId) || $userId !== strtolower($userId)) {
             throw new InvitationNotFound;
         }
 
@@ -72,6 +73,53 @@ final readonly class EloquentPlanInvitationRepository implements PlanInvitationR
             ->orderByDesc('plan_members.updated_at')
             ->orderByDesc('plan_members.id');
 
+        return $this->page($builder, $query, fn (PlanMember $row): PlanInvitationView => new PlanInvitationView(
+            $row->plan_id,
+            (string) $row->getAttribute('plan_title'),
+            (string) $row->getAttribute('owner_display_name'),
+            (int) $row->getAttribute('active_member_count'),
+            Carbon::instance($row->updated_at)->toImmutable(),
+        ));
+    }
+
+    public function listPendingForPlan(string $planId, PageQuery $query): CursorPage
+    {
+        if (! Str::isUuid($planId)) {
+            return new CursorPage([], null);
+        }
+
+        // display_name from user_profiles, never users.email. The join to users is what drops a
+        // soft-deleted account (DeleteAccount already turns its rows `left`, so this is belt and
+        // braces for rows written in the same instant).
+        $builder = PlanMember::query()
+            ->select('plan_members.id', 'plan_members.user_id', 'plan_members.updated_at')
+            ->addSelect('profiles.display_name as invitee_display_name')
+            ->join('users', 'users.id', '=', 'plan_members.user_id')
+            ->leftJoin('user_profiles as profiles', 'profiles.user_id', '=', 'plan_members.user_id')
+            ->whereNull('users.deleted_at')
+            ->where('plan_members.plan_id', $planId)
+            ->where('plan_members.status', MemberStatus::Invited->value)
+            ->orderByDesc('plan_members.updated_at')
+            ->orderByDesc('plan_members.id');
+
+        return $this->page($builder, $query, fn (PlanMember $row): PendingInvitationView => new PendingInvitationView(
+            $row->user_id,
+            (string) $row->getAttribute('invitee_display_name'),
+            Carbon::instance($row->updated_at)->toImmutable(),
+        ));
+    }
+
+    /**
+     * The (plan_members.updated_at, id) DESC keyset both lists share.
+     *
+     * @template TView
+     *
+     * @param  Builder<PlanMember>  $builder
+     * @param  callable(PlanMember): TView  $map
+     * @return CursorPage<TView>
+     */
+    private function page(Builder $builder, PageQuery $query, callable $map): CursorPage
+    {
         $cursor = $query->cursor;
 
         if ($cursor !== null) {
@@ -91,13 +139,7 @@ final readonly class EloquentPlanInvitationRepository implements PlanInvitationR
         $items = [];
 
         foreach ($page as $row) {
-            $items[] = new PlanInvitationView(
-                $row->plan_id,
-                (string) $row->getAttribute('plan_title'),
-                (string) $row->getAttribute('owner_display_name'),
-                (int) $row->getAttribute('active_member_count'),
-                Carbon::instance($row->updated_at)->toImmutable(),
-            );
+            $items[] = $map($row);
         }
 
         $last = $page->last();
