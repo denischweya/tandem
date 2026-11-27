@@ -75,6 +75,20 @@ return [
             'jwks_uri' => env('APPLE_OAUTH_JWKS_URI', 'https://appleid.apple.com/auth/keys'),
             'nonce_required' => true,
             'nonce_hashed' => true,
+
+            // Token revocation (App Store Review Guideline 5.1.1(v)). With all four set, the
+            // app's one-time authorization code is exchanged for a refresh token at sign-in,
+            // and that token is revoked when the account is deleted or Apple is unlinked.
+            // Any one missing and both steps are skipped: sign-in works exactly as before.
+            // The key is a Sign in with Apple key (.p8) from Certificates, Identifiers &
+            // Profiles -> Keys; APPLE_PRIVATE_KEY takes its contents (newlines may be written
+            // as \n) or a path to the file.
+            'team_id' => env('APPLE_TEAM_ID'),
+            'key_id' => env('APPLE_KEY_ID'),
+            'private_key' => env('APPLE_PRIVATE_KEY'),
+            'bundle_id' => env('APPLE_OAUTH_BUNDLE_ID'),
+            'token_uri' => env('APPLE_OAUTH_TOKEN_URI', 'https://appleid.apple.com/auth/token'),
+            'revoke_uri' => env('APPLE_OAUTH_REVOKE_URI', 'https://appleid.apple.com/auth/revoke'),
         ],
     ],
 
