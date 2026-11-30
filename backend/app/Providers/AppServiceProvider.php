@@ -46,6 +46,8 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Sanctum\Sanctum;
+use Symfony\Component\Mailer\Bridge\Brevo\Transport\BrevoTransportFactory;
+use Symfony\Component\Mailer\Transport\Dsn;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -79,6 +81,15 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
+
+        // MAIL_MAILER=brevo sends through Brevo's HTTPS API (POST /v3/smtp/email) rather than
+        // SMTP. Laravel ships no Brevo transport, so this registers Symfony's bridge under the
+        // name config/mail.php's `brevo` mailer asks for. The key is read when the mailer is
+        // first resolved, not at boot, so an environment without BREVO_API_KEY boots normally
+        // as long as it does not select this mailer.
+        Mail::extend('brevo', fn () => (new BrevoTransportFactory)->create(
+            new Dsn('brevo+api', 'default', (string) config('services.brevo.key')),
+        ));
 
         RateLimiter::for('auth-register', fn (Request $request) => Limit::perHour(5)->by($request->ip() ?? 'unknown'));
 

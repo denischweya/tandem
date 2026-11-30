@@ -75,6 +75,7 @@ To reach the API from a phone or simulator running `tandem-mobile`, `make api` a
 | `DB_*` | `pgsql`, `127.0.0.1:5432`, `tandem`/`tandem`/`tandem` | Matches `docker-compose.yml`. |
 | `REDIS_CLIENT` | `predis` | phpredis is not installed. Cache, session and queue use Redis. |
 | `MAIL_HOST` / `MAIL_PORT` | `127.0.0.1` / `1025` | Mailpit. |
+| `BREVO_API_KEY` | empty | Production only: with `MAIL_MAILER=brevo`, mail goes through Brevo's API. `MAIL_FROM_ADDRESS` must be a sender verified in Brevo. |
 | `GOOGLE_OAUTH_{IOS,ANDROID,WEB}_CLIENT_ID` | empty | Sign in with Google (ADR 0008). Empty disables the provider. |
 | `APPLE_OAUTH_BUNDLE_ID`, `APPLE_OAUTH_SERVICES_ID` | empty | Sign in with Apple. Empty disables it. |
 | `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | empty | Optional; enables Apple token revocation on unlink / account deletion. |
