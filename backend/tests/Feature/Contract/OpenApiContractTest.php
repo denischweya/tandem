@@ -308,8 +308,6 @@ it('declares every error status the application itself raises', function (): voi
         ['get', '/plans/{plan}', '404'],
         // ListPlanMembersTest: "answers 404 with the one Plan body for a signed-in non-member"
         ['get', '/plans/{plan}/members', '404'],
-        // CreatePlanTest: "refuses an unverified user with 403 and writes nothing"
-        ['post', '/plans', '403'],
         // CreatePlanTest: "limits one user to thirty an hour and leaves a second user on the
         // same IP alone"
         ['post', '/plans', '429'],
@@ -334,10 +332,9 @@ it('declares every error status the application itself raises', function (): voi
         // ChangeMemberRoleTest: "answers 409 with the archived body on an archived Plan"
         ['patch', '/plans/{plan}/members/{user}', '409'],
         // LeaveAndRemoveMemberTest: "refuses the owner with 403 and the one actionable body in
-        // this wave", "lets an admin remove a member but not another admin, and never the owner",
-        // and "refuses an unverified actor removing another member, before it looks the Plan up"
-        // - one status, THREE bodies on this route (the actionable owner-cannot-leave sentence,
-        // Laravel's generic role refusal, and EnsureEmailIsVerified's own sentence), a test each
+        // this wave" and "lets an admin remove a member but not another admin, and never the
+        // owner" - one status, two bodies on this route (the actionable owner-cannot-leave
+        // sentence, and Laravel's generic role refusal), a test each
         ['delete', '/plans/{plan}/members/{user}', '403'],
         // LeaveAndRemoveMemberTest: "answers 404 with the Plan body for a non-member actor,
         // whatever {user} names", and "answers 404 with the member body for a {user} who is not
@@ -400,14 +397,10 @@ it('declares every error status the application itself raises', function (): voi
         //     OrderingAndIdorTest's "answers the vague body to a non-member and the precise body
         //     to a member who can see the Plan" is the other half for the {message} and
         //     {reaction} routes: that the Plan check runs BEFORE the message lookup.
-        //   - 403 from the verified gate, on the five gated routes (every chat route but the
-        //     read): VerifiedGateTest's "gates exactly the Plan routes spec 7.5 names, read off
-        //     the route table" is what pins `verified` onto each of them by name, and that same
-        //     file's "refuses all four Plan writes for an unverified owner, and writes nothing"
-        //     is what pins the gate's own status and sentence behaviourally. Structural plus
-        //     behavioural on a sibling route, stated as such: no chat file asserts an unverified
-        //     403 against a chat URI directly.
-        ['post', '/plans/{plan}/messages', '403'],
+        //
+        //   - 403: SendMessage, AddReaction and RemoveReaction have no role or authorship check,
+        //     so they publish no 403 at all (the email-verification gate that used to supply it
+        //     was removed). Edit and delete keep their NotMessageAuthor 403 below.
         ['post', '/plans/{plan}/messages', '404'],
         // SendMessageTest: "limits one user to thirty messages a minute and leaves a second
         // member of the same Plan alone" - thirty, per MINUTE, per user. The window and the key
@@ -428,7 +421,6 @@ it('declares every error status the application itself raises', function (): voi
         // on a file that had only the happy path.
         ['delete', '/plans/{plan}/messages/{message}', '403'],
         ['delete', '/plans/{plan}/messages/{message}', '404'],
-        ['post', '/plans/{plan}/messages/{message}/reactions', '403'],
         ['post', '/plans/{plan}/messages/{message}/reactions', '404'],
         // LimiterRegistryTest: "keys chat-react on the authenticated user, sixty per minute",
         // plus that file's route-table literal, which is what pins throttle:chat-react onto this
@@ -436,12 +428,11 @@ it('declares every error status the application itself raises', function (): voi
         // to re-prove the one mechanism SendMessageTest's thirty already prove, and the limiter's
         // own numbers - the part a 429 cannot see - are asserted directly.
         ['post', '/plans/{plan}/messages/{message}/reactions', '429'],
-        ['delete', '/plans/{plan}/messages/{message}/reactions/{reaction}', '403'],
         ['delete', '/plans/{plan}/messages/{message}/reactions/{reaction}', '404'],
         // Scheduling. 429s: tests/Feature/Scheduling/BusyBlocksTest.php and
         // AvailabilitySearchTest.php ("throttles ..."). 403/404/409 for each Plan route:
         // AvailabilitySearchTest.php, SuggestionsTest.php and ConfirmSuggestionTest.php
-        // (role, non-member, stale/foreign suggestion, archived Plan, unverified cases).
+        // (role, non-member, stale/foreign suggestion, archived Plan cases).
         ['put', '/me/busy-blocks', '429'],
         // Withdrawal shares the sync budget: BusyBlocksTest.php "charges a withdrawal to the same hourly budget".
         ['delete', '/me/busy-blocks', '429'],
@@ -460,8 +451,7 @@ it('declares every error status the application itself raises', function (): voi
         ['delete', '/plans/{plan}/event', '404'],
         ['delete', '/plans/{plan}/event', '409'],
         // People and groups (backend/docs/people-groups-api.md).
-        // AddPlanMembersTest: "refuses a plain member with 403", "refuses an unverified owner
-        // with 403 and writes nothing", "answers a non-member with the one Plan-not-found 404",
+        // AddPlanMembersTest: "refuses a plain member with 403", "answers a non-member with the one Plan-not-found 404",
         // "refuses an archived Plan with 409", "refuses a private Plan with 409" and
         // "shares the plan-invites budget and answers 429 past it"
         ['post', '/plans/{plan}/members', '403'],
@@ -1302,7 +1292,6 @@ it('publishes the IANA note on registration timezone, and no other prose anywher
         'paths./plans/{plan}.get.responses.200.description',
         'paths./plans/{plan}.get.responses.404.description',
         'paths./plans.post.responses.201.description',
-        'paths./plans.post.responses.403.description',
         'paths./plans.post.responses.429.description',
         'paths./plans/{plan}.patch.responses.200.description',
         'paths./plans/{plan}.patch.responses.403.description',
@@ -1357,7 +1346,6 @@ it('publishes the IANA note on registration timezone, and no other prose anywher
         'paths./plans/{plan}/messages.get.responses.200.description',
         'paths./plans/{plan}/messages.get.responses.404.description',
         'paths./plans/{plan}/messages.post.responses.201.description',
-        'paths./plans/{plan}/messages.post.responses.403.description',
         'paths./plans/{plan}/messages.post.responses.404.description',
         'paths./plans/{plan}/messages.post.responses.429.description',
         'paths./plans/{plan}/messages/{message}.patch.responses.200.description',
@@ -1367,11 +1355,9 @@ it('publishes the IANA note on registration timezone, and no other prose anywher
         'paths./plans/{plan}/messages/{message}.delete.responses.403.description',
         'paths./plans/{plan}/messages/{message}.delete.responses.404.description',
         'paths./plans/{plan}/messages/{message}/reactions.post.responses.204.description',
-        'paths./plans/{plan}/messages/{message}/reactions.post.responses.403.description',
         'paths./plans/{plan}/messages/{message}/reactions.post.responses.404.description',
         'paths./plans/{plan}/messages/{message}/reactions.post.responses.429.description',
         'paths./plans/{plan}/messages/{message}/reactions/{reaction}.delete.responses.204.description',
-        'paths./plans/{plan}/messages/{message}/reactions/{reaction}.delete.responses.403.description',
         'paths./plans/{plan}/messages/{message}/reactions/{reaction}.delete.responses.404.description',
         'paths./me/busy-blocks.get.responses.200.description',
         'paths./me/busy-blocks.put.responses.200.description',

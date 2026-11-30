@@ -19,9 +19,9 @@ uses(RefreshDatabase::class);
 
 /*
  * The organisers' side of POST /plans/{plan}/members: GET /plans/{plan}/invitations and
- * DELETE /plans/{plan}/invitations/{user}. Non-member 404, member 403 and unverified 403 are
- * also swept by the security matrices (NonMemberRefusalTest, PlanRoleMatrixTest,
- * VerifiedGateTest); these cases pin the bodies and the writes.
+ * DELETE /plans/{plan}/invitations/{user}. Non-member 404 and member 403 are also swept by
+ * the security matrices (NonMemberRefusalTest, PlanRoleMatrixTest); these cases pin the bodies
+ * and the writes.
  */
 
 it('needs authentication', function (): void {
@@ -200,16 +200,16 @@ it('refuses to cancel on an archived Plan with the archived 409', function (): v
     expect(PlanMember::query()->where('user_id', $invitee->id)->sole()->status)->toBe(MemberStatus::Invited->value);
 });
 
-it('requires a verified email for both routes', function (): void {
+it('does not require a verified email for either route', function (): void {
     [$owner, $access] = signedInPerson('Organiser', verified: false);
     $invitee = personNamed('Invitee');
     $plan = ownedPlan($owner);
     pendingInvitation($plan, $invitee);
 
-    withToken($access)->getJson("/api/v1/plans/{$plan->id}/invitations")->assertForbidden();
-    withToken($access)->deleteJson("/api/v1/plans/{$plan->id}/invitations/{$invitee->id}")->assertForbidden();
+    withToken($access)->getJson("/api/v1/plans/{$plan->id}/invitations")->assertOk();
+    withToken($access)->deleteJson("/api/v1/plans/{$plan->id}/invitations/{$invitee->id}")->assertNoContent();
 
-    expect(PlanMember::query()->where('user_id', $invitee->id)->sole()->status)->toBe(MemberStatus::Invited->value);
+    expect(PlanMember::query()->where('user_id', $invitee->id)->sole()->status)->toBe(MemberStatus::Removed->value);
 });
 
 it('leaves soft-deleted invitees out of the list', function (): void {

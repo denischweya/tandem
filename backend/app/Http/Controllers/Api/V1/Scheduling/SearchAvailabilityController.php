@@ -21,7 +21,7 @@ final class SearchAvailabilityController
     // the ranked result as the Plan's current suggestion list, replacing any earlier one.
     // Owner or admin only. Members with no synced data count as unknown, never as free.
     // Suggestions carry counts only - never which member is busy.
-    #[Response(status: 403, description: 'Only the Plan\'s owner or an admin can search for times, or your email address is not verified.', type: 'array{message: string}')]
+    #[Response(status: 403, description: 'Only the Plan\'s owner or an admin can search for times.', type: 'array{message: string}')]
     #[Response(status: 404, description: 'No Plan with this id is visible to the signed-in user.', type: 'array{message: string}')]
     #[Response(status: 409, description: 'The Plan has been archived.', type: 'array{message: string}')]
     #[Response(status: 429, description: 'Too many availability searches from this account: 30 per hour. Carries Retry-After.', type: 'array{message: string}')]

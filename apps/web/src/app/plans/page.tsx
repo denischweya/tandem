@@ -38,9 +38,8 @@ async function readSessionSafely(): Promise<SafeSessionRead> {
  * `/signin?next=/plans`; an expired access token renders `ExpiredSessionRefresh` (a client
  * component that attempts one `refreshSession()` and then `router.refresh()`s this page);
  * otherwise this renders §134's empty state plus a "verify your email" banner when
- * `me.email_verified` is false - the only signal Cycle 1 has for that, since the `verified`
- * middleware is registered upstream but applied to no Cycle 1 route yet (Wave 2's Plan routes
- * are where a 403 would actually arrive).
+ * `me.email_verified` is false. The banner is a reminder only: the API gates no route on email
+ * verification, so an unverified account can use everything.
  *
  * No "Create a Plan" action is wired onto the empty state: that button has nothing to open
  * yet - Wave 2 is where a Plan-creation route exists - and a button with nothing behind it is
@@ -75,7 +74,7 @@ export default async function PlansPage() {
       <div className={styles.card}>
         {!session.user.email_verified ? (
           <div className={styles.banner} data-testid="plans-verify-banner">
-            <p>Verify your email to unlock everything Tandem can do.</p>
+            <p>Please confirm your email address. You can keep using Tandem in the meantime.</p>
             <a className={styles.link} href="/verify-email">
               Verify your email
             </a>

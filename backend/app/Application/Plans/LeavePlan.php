@@ -19,9 +19,8 @@ final readonly class LeavePlan
 
     /**
      * Any `active` member may leave. The Owner may not (spec §9.2). Allowed on an archived
-     * Plan, and not gated on `verified` (§7.5) - both of which are visible here as the ABSENCE
-     * of a check, so both are stated: there is no PlanNotEditable branch in this method and no
-     * hasVerifiedEmail() call, deliberately. RemoveMember has both.
+     * Plan - visible here as the ABSENCE of a check, so it is stated: there is no
+     * PlanNotEditable branch in this method, deliberately. RemoveMember has one.
      *
      * Every throw happens before the write in the closure at the end, which is the discipline
      * ResetPassword's docblock states and RefreshSession's defect taught: DB::transaction()

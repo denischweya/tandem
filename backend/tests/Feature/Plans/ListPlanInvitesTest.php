@@ -212,24 +212,16 @@ it("lists an archived Plan's invites, because the archived refusal is about writ
         ->assertJsonPath('data.0.id', $invite->id);
 });
 
-it('refuses an unverified owner with the verified gate', function (): void {
+it('lets an unverified owner list invites - verification gates nothing', function (): void {
     $owner = userWithPassword(attributes: ['email_verified_at' => null]);
     $plan = ownedPlan($owner);
     invited($plan, $owner, MemberRole::Member);
 
     [, , $access] = signIn($owner);
 
-    // This route is gated on `verified`: listing invites reads addresses the inviter typed. The
-    // body is EnsureEmailIsVerified's own, not AuthorizationException's default - and the 403 is
-    // conditional on the Accept header: getJson() sets Accept: application/json, the one value
-    // for which the middleware aborts 403 at all. With Accept: */*, no Accept, or text/html the
-    // same request is a 500, because the middleware falls through to
-    // Redirect::guest(URL::route('verification.notice')) and routes/web.php is deliberately
-    // empty. That is a known, measured gap in the gate, not this route's problem to fix, and it is
-    // recorded here so nobody "fixes" this assertion by loosening it.
     withToken($access)->getJson("/api/v1/plans/{$plan->id}/invites")
-        ->assertForbidden()
-        ->assertJsonPath('message', 'Your email address is not verified.');
+        ->assertOk()
+        ->assertJsonCount(1, 'data');
 });
 
 it('requires authentication', function (): void {

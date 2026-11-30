@@ -26,11 +26,11 @@ final readonly class RemoveMember
      * removes the Owner. Member actor → 403. Non-member actor → 404. {user} not an active
      * member → 404. Archived Plan → 409.
      *
-     * Takes the User and not just an id, unlike every other use case in this directory, because
-     * of the first check below. DeleteAccount::execute(User $user) is the precedent. Every
+     * Takes the User and not just an id, unlike most use cases in this directory: it used to
+     * check the actor's email verification first, a gate since removed (email verification no
+     * longer gates any action). DeleteAccount::execute(User $user) is the precedent. Every
      * throw happens before the write in the closure at the end.
      *
-     * @throws ActorEmailNotVerified the actor has not verified their email address (§7.5)
      * @throws PlanNotVisible the actor cannot see this Plan (§5.1)
      * @throws PlanNotEditable the Plan is not active (§5.3)
      * @throws PlanMemberNotFound {user} is not an active member of it (§5.2)
@@ -38,24 +38,6 @@ final readonly class RemoveMember
      */
     public function execute(User $actor, string $planId, string $targetUserId): void
     {
-        // FIRST, before findVisibleTo(), and the position is the decision. Spec §7.5 gates
-        // "removing another member" on `verified`, and on every other gated route the gate is
-        // EnsureEmailIsVerified, which runs before the controller - so checking it first is what
-        // makes this route's refusal ORDER the same as theirs, and an unverified non-member gets
-        // the same 403 here that they would get there. The route itself cannot carry the
-        // middleware: DELETE .../members/{user} is also LeavePlan, which §7.5 deliberately does
-        // not gate (§8.3), and middleware cannot see which of the two a request is.
-        //
-        // This check is the ONE §7.5 verdict that VerifiedGateTest cannot hold open: that gate
-        // reads `verified` off the real route table, this route correctly carries none, so its
-        // row is a disclosed false negative and stays green whether or not this line exists.
-        // What holds it open is LeaveAndRemoveMemberTest's "refuses an unverified actor removing
-        // another member, before it looks the Plan up", whose second request - against a Plan
-        // this actor cannot see at all - is what pins the POSITION rather than the existence.
-        if (! $actor->hasVerifiedEmail()) {
-            throw new ActorEmailNotVerified;
-        }
-
         $context = $this->plans->findVisibleTo($planId, $actor->id);
 
         // Spec §5.3, and before the {user} lookup, matching §5's table: PlanNotEditable is

@@ -29,7 +29,7 @@ Route::post('/auth/login', LoginController::class)
 Route::post('/auth/verify-email', VerifyEmailController::class)
     ->name('auth.verify-email');
 
-// Authenticated and NOT `verified`: an unverified user is the only one who needs it. Throttled
+// Authenticated; an unverified user is the only one who needs it. Throttled
 // per user by request (1/minute and 6/hour) - every request that passes sends a real email, so
 // the request is the thing to count, as for forgot-password. Already-verified callers spend an
 // attempt too, which costs them nothing they need.

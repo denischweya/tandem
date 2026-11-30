@@ -184,7 +184,7 @@ it('answers 404 with the one Plan-not-found body on every Plan route a non-membe
 
     // A verified account with a profile, signed in through the real endpoint, that has no
     // plan_members row for this Plan or any other. UserFactory's definition sets
-    // email_verified_at = now(), which matters because every Plan route carries `verified`.
+    // email_verified_at = now(), though no Plan route is gated on verification any more.
     [, $outsiderAccess] = authenticatedUser();
 
     $checked = 0;

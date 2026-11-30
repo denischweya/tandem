@@ -51,7 +51,7 @@ final class UpdatePlanRequest extends FormRequest
      *
      * No authorize(): Scramble publishes a 403 for any FormRequest whose authorize() return type
      * is not the literal `true`. The 403 this route really does raise comes from the role check
-     * in UpdatePlan and from the `verified` middleware, and the controller declares it with a
+     * in UpdatePlan, and the controller declares it with a
      * #[Response] attribute instead.
      *
      * @return array<string, mixed>

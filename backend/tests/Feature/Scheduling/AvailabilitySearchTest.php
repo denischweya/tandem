@@ -187,12 +187,12 @@ it('refuses a search on an archived Plan with 409', function (): void {
     expect([$response->getStatusCode(), $response->getContent()])->toBe([409, '{"message":"This Plan has been archived."}']);
 });
 
-it('refuses an unverified owner with 403', function (): void {
+it('lets an unverified owner search - verification gates nothing', function (): void {
     [$plan, $owner] = schedulingPlan();
     $owner->forceFill(['email_verified_at' => null])->save();
 
     withToken(bearerFor($owner))->postJson("/api/v1/plans/{$plan->id}/availability-searches", eveningSearch())
-        ->assertForbidden();
+        ->assertCreated();
 });
 
 it('validates the search request', function (Closure $payload, string $field): void {

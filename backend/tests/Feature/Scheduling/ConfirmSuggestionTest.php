@@ -152,13 +152,13 @@ it('refuses confirm and cancel on an archived Plan with 409', function (): void 
     }
 });
 
-it('refuses an unverified owner with 403', function (): void {
+it('lets an unverified owner confirm and cancel - verification gates nothing', function (): void {
     [$plan, $owner] = schedulingPlan();
     $suggestion = suggestionFor($plan, $owner);
     $owner->forceFill(['email_verified_at' => null])->save();
 
-    withToken(bearerFor($owner))->postJson("/api/v1/plans/{$plan->id}/suggestions/{$suggestion->id}/confirm")->assertForbidden();
-    withToken(bearerFor($owner))->deleteJson("/api/v1/plans/{$plan->id}/event")->assertForbidden();
+    withToken(bearerFor($owner))->postJson("/api/v1/plans/{$plan->id}/suggestions/{$suggestion->id}/confirm")->assertOk();
+    withToken(bearerFor($owner))->deleteJson("/api/v1/plans/{$plan->id}/event")->assertNoContent();
 });
 
 it('validates the location', function (): void {

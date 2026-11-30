@@ -98,7 +98,7 @@ final class PlanMemberController
     // "declares every error status the application itself raises" checks for every row of its
     // table, so the inferred 403 would publish the status while making its row uncheckable.
     // UpdatePlanController authors its 403 for the same reason on the same shape.
-    #[ResponseDoc(status: 403, description: 'The signed-in user is a member of this Plan but may not make this change: only the owner can change a member role, the owner role itself is never edited directly, and the signed-in user must have verified their email address. The body says which.', type: 'array{message: string}')]
+    #[ResponseDoc(status: 403, description: 'The signed-in user is a member of this Plan but may not make this change: only the owner can change a member role, and the owner role itself is never edited directly. The body says which.', type: 'array{message: string}')]
     #[ResponseDoc(status: 404, description: 'Either the Plan is not visible to the signed-in user, or the named user is not an active member of it. Both are 404 so that a non-member cannot learn whether the Plan exists; the body says which.', type: 'array{message: string}')]
     #[ResponseDoc(status: 409, description: 'The Plan is archived. An archived Plan is read-only: its members and their roles cannot be changed.', type: 'array{message: string}')]
     public function update(ChangeMemberRoleRequest $request, string $plan, string $user, ChangeMemberRole $changeMemberRole): PlanMemberResource
@@ -135,7 +135,7 @@ final class PlanMemberController
     // carrying the ResponseDoc alias, exactly as in ForgotPasswordController. index()'s own
     // comment records that the alias was written in the first action so that it would not have
     // to be rewritten when this action landed.
-    #[ResponseDoc(status: 403, description: 'The signed-in user may not do this: the Plan owner cannot leave their own Plan, an admin cannot remove another admin or the owner, a member cannot remove anyone, and removing another member requires a verified email address. The body says which.', type: 'array{message: string}')]
+    #[ResponseDoc(status: 403, description: 'The signed-in user may not do this: the Plan owner cannot leave their own Plan, an admin cannot remove another admin or the owner, and a member cannot remove anyone. The body says which.', type: 'array{message: string}')]
     #[ResponseDoc(status: 404, description: 'Either the Plan is not visible to the signed-in user, or the named user is not an active member of it. Both are 404 so that a non-member cannot learn whether the Plan exists; the body says which.', type: 'array{message: string}')]
     #[ResponseDoc(status: 409, description: 'The Plan is archived, so another member cannot be removed from it. Leaving an archived Plan is always allowed.', type: 'array{message: string}')]
     public function destroy(Request $request, string $plan, string $user, LeavePlan $leavePlan, RemoveMember $removeMember): Response
@@ -148,9 +148,8 @@ final class PlanMemberController
             return response()->noContent();
         }
 
-        // The whole User and not just an id, unlike every other call out of this controller:
-        // RemoveMember reads hasVerifiedEmail(), which is spec §7.5's gate enforced in the
-        // Application layer because this one route cannot carry the middleware. The concrete
+        // The whole User and not just an id, unlike every other call out of this controller
+        // (RemoveMember used to check the actor's email verification; that gate is gone). The concrete
         // App\Models\User type survives requireAuthenticatedUser()'s @template TUser without
         // this file naming a model class, which is what keeps the "controllers touch no Eloquent
         // and no persistence" arch rule green - MeController@destroy takes the same path into

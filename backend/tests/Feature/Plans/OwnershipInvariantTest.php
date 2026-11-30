@@ -132,9 +132,8 @@ it('holds the one-owner invariant across a transfer, a removal and a departure',
 
     // createToken() rather than signIn(): these actors need a bearer token and nothing else -
     // no refresh token, no device row, no password round trip. UserFactory's definition()
-    // already sets email_verified_at, so each of them is verified, which PATCH
-    // .../members/{user} requires through the `verified` middleware and DELETE
-    // .../members/{user} requires inside RemoveMember itself.
+    // already sets email_verified_at, so each of them is verified (no longer required by any
+    // route, but harmless).
     $founderToken = $founder->createToken('api', ['*'], now()->addMinutes(15))->plainTextToken;
     $successorToken = $successor->createToken('api', ['*'], now()->addMinutes(15))->plainTextToken;
     $bystanderToken = $bystander->createToken('api', ['*'], now()->addMinutes(15))->plainTextToken;

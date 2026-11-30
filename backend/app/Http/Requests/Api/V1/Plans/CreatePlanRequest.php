@@ -40,8 +40,8 @@ final class CreatePlanRequest extends FormRequest
      *
      * No authorize(): Scramble publishes a 403 for any FormRequest whose authorize() return
      * type is not the literal `true`, which is how POST /auth/verify-email acquired a 403 that
-     * appears in no literal table. Authorization for this route is the `verified` middleware,
-     * which Scramble cannot see and which the controller declares with a #[Response] attribute.
+     * appears in no literal table. This route has no authorization beyond auth:sanctum (email
+     * verification gates nothing), so it publishes no 403.
      *
      * @return array<string, mixed>
      */

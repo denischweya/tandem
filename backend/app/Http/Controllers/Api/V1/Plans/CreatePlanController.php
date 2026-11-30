@@ -17,12 +17,10 @@ final class CreatePlanController
 {
     use RequiresAuthenticatedUser;
 
-    // Both statuses are invisible to Scramble, which is why they are attributes rather than
-    // something it infers: `verified` is route middleware and throttle: is route middleware,
-    // and ErrorResponsesExtension reads neither. type: 'array{message: string}' rather than a
-    // bare string, because that is the body both paths return - without `type` the attribute
-    // publishes `type: string`, a new false statement in place of a missing one.
-    #[Response(status: 403, description: 'Your email address is not verified. Creating a Plan is one of the actions that needs a verified address, because everyone you invite will see it.', type: 'array{message: string}')]
+    // The 429 is invisible to Scramble, which is why it is an attribute rather than something
+    // it infers: throttle: is route middleware, and ErrorResponsesExtension does not read it.
+    // type: 'array{message: string}' rather than a bare string, because that is the body -
+    // without `type` the attribute publishes `type: string`, a false statement.
     #[Response(status: 429, description: 'Too many Plans created from this account: 30 per hour. Carries Retry-After.', type: 'array{message: string}')]
     public function __invoke(CreatePlanRequest $request, CreatePlan $createPlan): JsonResponse
     {

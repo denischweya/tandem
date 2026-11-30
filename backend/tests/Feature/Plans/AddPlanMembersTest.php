@@ -99,17 +99,16 @@ it('refuses a plain member with 403', function (): void {
     expect(membershipStatus($plan, $friend))->toBeNull();
 });
 
-it('refuses an unverified owner with 403 and writes nothing', function (): void {
+it('lets an unverified owner add people - verification gates nothing', function (): void {
     [$owner, $access] = signedInPerson('Owner', verified: false);
     $friend = personNamed('Friend');
     sharedPlan($owner, $friend);
     $plan = ownedPlan($owner);
 
     withToken($access)->postJson("/api/v1/plans/{$plan->id}/members", ['user_ids' => [$friend->id]])
-        ->assertForbidden()
-        ->assertJsonPath('message', 'Your email address is not verified.');
+        ->assertOk();
 
-    expect(membershipStatus($plan, $friend))->toBeNull();
+    expect(membershipStatus($plan, $friend))->not->toBeNull();
 });
 
 it('answers a non-member with the one Plan-not-found 404', function (string $variant): void {

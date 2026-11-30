@@ -240,23 +240,18 @@ it('refuses an archived Plan with 409 and writes nothing', function (): void {
         ->toBe(0);
 });
 
-it('refuses an unverified owner with the verified gate', function (): void {
+it('lets an unverified owner revoke an invite - verification gates nothing', function (): void {
     $owner = userWithPassword(attributes: ['email_verified_at' => null]);
     $plan = ownedPlan($owner);
     [$invite] = invited($plan, $owner, MemberRole::Member);
 
     [, , $access] = signIn($owner);
 
-    // This route is gated on `verified`: revoking acts on another person's invitation. The
-    // body is EnsureEmailIsVerified's own, not AuthorizationException's default, and the 403
-    // is conditional on the Accept header deleteJson() sets. See ListPlanInvitesTest for the
-    // measured gap behind that, which is not this route's problem to fix.
     withToken($access)->deleteJson("/api/v1/plans/{$plan->id}/invites/{$invite->id}")
-        ->assertForbidden()
-        ->assertJsonPath('message', 'Your email address is not verified.');
+        ->assertNoContent();
 
     expect(DB::table('plan_invites')->where('id', $invite->id)->whereNull('revoked_at')->count())
-        ->toBe(1);
+        ->toBe(0);
 });
 
 it('requires authentication', function (): void {

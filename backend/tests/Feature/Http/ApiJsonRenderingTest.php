@@ -53,17 +53,17 @@ it('answers 405 JSON for a wrong method without an Accept header', function (): 
         ->assertHeader('Content-Type', 'application/json');
 });
 
-it('answers 403 JSON, not a redirect to a missing route, for an unverified user on a verified route', function (): void {
-    // EnsureEmailIsVerified redirected a non-JSON request to route('verification.notice'),
-    // which does not exist either - the same 500, one middleware later.
+it('lets an unverified user write without an Accept header - no route is gated on verification', function (): void {
+    // This case used to pin EnsureEmailIsVerified's 403 for a non-JSON client. Verification no
+    // longer gates any route, so the same request now succeeds.
     $user = User::factory()->unverified()->hasProfile()->create();
 
     withToken(bearerFor($user))
-        ->post('/api/v1/plans', ['title' => 'Trip'])
-        ->assertForbidden()
-        ->assertJsonPath('message', 'Your email address is not verified.');
+        ->post('/api/v1/plans', ['title' => 'Trip', 'timezone' => 'Europe/London'])
+        ->assertCreated()
+        ->assertHeader('Content-Type', 'application/json');
 
-    expect(Plan::count())->toBe(0);
+    expect(Plan::count())->toBe(1);
 });
 
 it('answers 401 JSON for a garbage bearer token without an Accept header', function (): void {

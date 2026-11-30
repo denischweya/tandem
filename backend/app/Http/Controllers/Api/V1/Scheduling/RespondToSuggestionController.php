@@ -20,7 +20,7 @@ final class RespondToSuggestionController
     // Records the signed-in member's answer - available, maybe or unavailable - replacing any
     // earlier answer to the same suggestion. Only suggestions from the Plan's latest search
     // accept responses.
-    #[Response(status: 403, description: 'Your email address is not verified.', type: 'array{message: string}')]
+    #[Response(status: 403, description: 'Your role in this Plan may not answer suggested times.', type: 'array{message: string}')]
     #[Response(status: 404, description: 'No Plan with this id is visible to the signed-in user, or the suggestion is not one of the Plan\'s current suggestions.', type: 'array{message: string}')]
     #[Response(status: 409, description: 'The Plan has been archived.', type: 'array{message: string}')]
     public function __invoke(RespondToSuggestionRequest $request, string $plan, string $suggestion, RespondToSuggestion $respond): AvailabilitySuggestionResource

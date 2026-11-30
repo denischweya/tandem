@@ -298,27 +298,16 @@ it('refuses an archived Plan with 409 and a private Plan with its own 409', func
     expect(PlanInvite::query()->count())->toBe(0);
 });
 
-it('refuses an unverified owner with the verified gate', function (): void {
-    // userWithPassword(attributes: [...]) sets exactly what UserFactory::unverified() sets, and
-    // keeps the password signIn() posts. An unverified user can still SIGN IN - nothing in the
-    // login path consults email_verified_at - which is what makes this test reach the gate.
+it('lets an unverified owner create an invite - verification gates nothing', function (): void {
+    // An unverified user can sign in and, since email verification gates no route, invite.
     $owner = userWithPassword(attributes: ['email_verified_at' => null]);
     $plan = ownedPlan($owner);
     [, , $access] = signIn($owner);
 
-    // The body is EnsureEmailIsVerified's own, not AuthorizationException's default - measured,
-    // and spec §5.4's table says otherwise and is wrong. The 403 is also conditional on the
-    // Accept header: postJson() sets Accept: application/json, which is the one value for which
-    // the middleware aborts 403 at all. With Accept: */*, no Accept, or text/html, the same
-    // request is a 500, because the middleware falls through to
-    // Redirect::guest(URL::route('verification.notice')) and routes/web.php is deliberately
-    // empty. That is a known, measured gap in the gate, not this route's problem to fix, and it
-    // is recorded here so nobody "fixes" this assertion by loosening it.
     withToken($access)->postJson("/api/v1/plans/{$plan->id}/invites", [])
-        ->assertForbidden()
-        ->assertJsonPath('message', 'Your email address is not verified.');
+        ->assertCreated();
 
-    expect(PlanInvite::query()->count())->toBe(0);
+    expect(PlanInvite::query()->count())->toBe(1);
 });
 
 it('rate limits invites to twenty an hour for one Plan', function (): void {

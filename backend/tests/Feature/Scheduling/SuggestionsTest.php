@@ -110,14 +110,14 @@ it('keeps the list readable on an archived Plan but refuses new answers with 409
     expect([$response->getStatusCode(), $response->getContent()])->toBe([409, '{"message":"This Plan has been archived."}']);
 });
 
-it('refuses an unverified member\'s answer with 403 but lets them read', function (): void {
+it('lets an unverified member read and answer - verification gates nothing', function (): void {
     [$plan, $owner, , $planMember] = schedulingPlan();
     $suggestion = suggestionFor($plan, $owner);
     $planMember->forceFill(['email_verified_at' => null])->save();
 
     withToken(bearerFor($planMember))->getJson("/api/v1/plans/{$plan->id}/suggestions")->assertOk();
     withToken(bearerFor($planMember))->putJson("/api/v1/plans/{$plan->id}/suggestions/{$suggestion->id}/response", ['response' => 'available'])
-        ->assertForbidden();
+        ->assertOk();
 });
 
 it('validates the answer', function (mixed $answer): void {

@@ -12,7 +12,6 @@ use App\Application\Auth\UnknownOAuthProvider;
 use App\Application\Groups\GroupLimitReached;
 use App\Application\Groups\GroupMemberNotFound;
 use App\Application\Groups\GroupNotFound;
-use App\Application\Plans\ActorEmailNotVerified;
 use App\Application\Plans\InvitationNotFound;
 use App\Application\Plans\InviteNotUsable;
 use App\Application\Plans\NotMessageAuthor;
@@ -70,7 +69,8 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // Registered as an alias so a route can declare `verified`. Laravel's
+        // Registered as an alias so a route COULD declare `verified`; no route does today -
+        // email verification gates nothing (routes/api/v1/plans.php). Laravel's
         // EnsureEmailIsVerified redirects to a named route for web requests; for a JSON
         // request it aborts 403, which is the only path this API takes - every request under
         // api/* is forced to ask for JSON by ForceJsonResponses, registered just below.
@@ -117,11 +117,6 @@ return Application::configure(basePath: dirname(__DIR__))
             // on the same argument as the entries above, and reporting it at ERROR would bury the
             // Log::warning() security lines on the same channel.
             OwnerCannotLeave::class,
-            // An unverified actor removing another member. Exactly as expected as every
-            // EnsureEmailIsVerified refusal on the gated routes, which Laravel never reports
-            // either - this one differs only in living in the Application layer, so it would
-            // otherwise be the one `verified` refusal in the API that logged at ERROR.
-            ActorEmailNotVerified::class,
             // Every stale, revoked or mistyped invite link - unknown, malformed, expired,
             // revoked, already accepted, or for a Plan that is no longer active - reaches this
             // at a rate that scales with traffic, not with bugs. Listed alongside the other
@@ -227,18 +222,6 @@ return Application::configure(basePath: dirname(__DIR__))
         // Encoded compactly like every closure above.
         $exceptions->render(fn (OwnerCannotLeave $e) => new JsonResponse(
             ['message' => 'Transfer ownership or archive this Plan before leaving it.'],
-            403,
-        ));
-
-        // The same status and the same message EnsureEmailIsVerified produces, so that the one
-        // route whose `verified` gate lives in the Application layer (spec §8.3's DELETE, which
-        // is two use cases on one URI) is indistinguishable from the routes where the middleware
-        // does it. The only difference is whitespace - the middleware's abort(403, ...) goes
-        // through Handler::prepareJsonResponse(), which encodes with JSON_PRETTY_PRINT, while
-        // this closure encodes compactly - and no JSON client and no test assertion in this
-        // suite can see it, because both decode.
-        $exceptions->render(fn (ActorEmailNotVerified $e) => new JsonResponse(
-            ['message' => 'Your email address is not verified.'],
             403,
         ));
 

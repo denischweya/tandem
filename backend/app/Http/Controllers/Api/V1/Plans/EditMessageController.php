@@ -15,9 +15,8 @@ final class EditMessageController
 {
     use RequiresAuthenticatedUser;
 
-    // Two declared statuses, matching SendMessageController's own reasoning: `verified` is
-    // route middleware Scramble's ErrorResponsesExtension does not read, and the 403/404 below
-    // are both bootstrap/app.php render() closures Scramble cannot see either. The 401 and the
+    // Two declared statuses: the 403/404 below are both bootstrap/app.php render() closures
+    // Scramble's ErrorResponsesExtension cannot see. The 401 and the
     // 422 ARE inferred (auth:sanctum, and EditMessageRequest's rules), so neither is declared
     // here.
     #[Response(status: 403, description: 'The signed-in user is a member of this Plan but is not this message\'s author. Only the author may edit a message.', type: 'array{message: string}')]

@@ -8,15 +8,15 @@ is `openapi.json`; this note records the behaviour a schema cannot express.
 | `GET /me/busy-blocks` | the caller | - | - |
 | `PUT /me/busy-blocks` | the caller | - | `busy-blocks-sync`, 60/hour per user |
 | `DELETE /me/busy-blocks` | the caller | - | `busy-blocks-sync` (shared budget with PUT) |
-| `POST /plans/{plan}/availability-searches` | owner, admin | verified | `availability-search`, 30/hour per user |
+| `POST /plans/{plan}/availability-searches` | owner, admin | - | `availability-search`, 30/hour per user |
 | `GET /plans/{plan}/suggestions` | any active member | - | - |
-| `PUT /plans/{plan}/suggestions/{suggestion}/response` | any active member | verified | - |
-| `POST /plans/{plan}/suggestions/{suggestion}/confirm` | owner, admin | verified | - |
-| `DELETE /plans/{plan}/event` | owner, admin | verified | - |
+| `PUT /plans/{plan}/suggestions/{suggestion}/response` | any active member | - | - |
+| `POST /plans/{plan}/suggestions/{suggestion}/confirm` | owner, admin | - | - |
+| `DELETE /plans/{plan}/event` | owner, admin | - | - |
 
 Refusal order on Plan routes is the same as the rest of the Plans API:
 - A non-member, or a Plan that does not exist, gets 404 `Plan not found.`.
-- A role or verification failure gets 403.
+- A role failure gets 403. (Email verification gates no route.)
 - A write to an archived Plan gets 409.
 - A suggestion that is unknown, belongs to another Plan, is malformed, or comes from a superseded search gets 404 `That suggestion is no longer available.`.
 

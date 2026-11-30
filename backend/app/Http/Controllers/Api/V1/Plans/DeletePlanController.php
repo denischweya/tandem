@@ -19,7 +19,7 @@ final class DeletePlanController
     //
     // The attribute is aliased because this file also needs Illuminate\Http\Response as its
     // return type, and two classes named Response cannot both be imported unaliased.
-    #[ResponseAttribute(status: 403, description: 'Only the Plan owner can delete a Plan, and the owner account must have a verified email address. An Admin can edit a Plan but not delete it.', type: 'array{message: string}')]
+    #[ResponseAttribute(status: 403, description: 'Only the Plan owner can delete a Plan. An Admin can edit a Plan but not delete it.', type: 'array{message: string}')]
     #[ResponseAttribute(status: 404, description: 'No Plan with this identifier is visible to you. A Plan you are not an active member of is indistinguishable from one that does not exist.', type: 'array{message: string}')]
     public function __invoke(Request $request, string $plan, DeletePlan $deletePlan): Response
     {

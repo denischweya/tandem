@@ -488,7 +488,8 @@ export const ValidationErrorSchema = z.object({
 export const ErrorEnvelopeSchema = z.union([ValidationErrorSchema, ErrorMessageSchema]);
 
 type UnauthenticatedBody = paths['/me']['get']['responses'][401]['content']['application/json'];
-type ForbiddenBody = paths['/plans']['post']['responses'][403]['content']['application/json'];
+type ForbiddenBody =
+  paths['/plans/{plan}']['patch']['responses'][403]['content']['application/json'];
 type NotFoundBody = paths['/plans/{plan}']['get']['responses'][404]['content']['application/json'];
 type ConflictBody =
   paths['/plans/{plan}']['patch']['responses'][409]['content']['application/json'];

@@ -457,7 +457,7 @@ it('answers 404 rather than 500 for a member whose role no MemberRole case recog
     expect($corruptMembership->role)->toBe('wizard', 'and it was not rewritten either');
 });
 
-it('refuses an unverified actor removing another member, before it looks the Plan up', function (): void {
+it('lets an unverified owner remove another member, and still 404s a Plan they cannot see', function (): void {
     $unverified = User::factory()->unverified()->hasProfile()->create();
     $owner = User::factory()->hasProfile()->create();
     $target = User::factory()->hasProfile()->create();
@@ -471,39 +471,16 @@ it('refuses an unverified actor removing another member, before it looks the Pla
 
     $token = $unverified->createToken('api', ['*'], now()->addMinutes(15));
 
-    // Spec §7.5 gates removing another member, and THIS CASE IS THE ONLY THING IN THE SUITE
-    // THAT HOLDS THAT GATE OPEN. VerifiedGateTest derives its gated/ungated partition from the
-    // real route table; this route correctly carries no `verified`, because the same URI is also
-    // a departure (§8.3) and middleware cannot tell the two apart - so its row there is a
-    // disclosed false negative and stays green with the in-application check deleted entirely.
-    //
-    // The body is EnsureEmailIsVerified's own sentence, so a client cannot tell this
-    // in-application gate from the middleware on PATCH .../members/{user}. Spec §5.4's table
-    // claims "This action is unauthorized." for the unverified case and is wrong (baseline
-    // S-27); that sentence is what a BARE AuthorizationException would have produced here, and
-    // it is the body this route's ROLE refusals carry - so publishing it for the verification
-    // refusal too would merge two refusals a client can act on differently.
-    //
-    // Asserted through assertJsonPath() and not against raw bytes: a render() closure encodes
-    // compactly while the middleware's abort(403) goes through Handler::prepareJsonResponse()
-    // with JSON_PRETTY_PRINT, so the two sentences are different BYTES and the same object
-    // (baseline S-30). No client and no decoding assertion can see the difference.
+    // Verification no longer gates removing another member (it gates nothing).
     withToken($token->plainTextToken)->deleteJson("/api/v1/plans/{$plan->id}/members/{$target->id}")
-        ->assertForbidden()
-        ->assertJsonPath('message', 'Your email address is not verified.');
+        ->assertNoContent();
 
-    expect($membership->refresh()->status)->toBe(MemberStatus::Active->value, 'nothing was written');
+    expect($membership->refresh()->status)->not->toBe(MemberStatus::Active->value);
 
-    // The ORDER, and this is the assertion that pins it: a Plan the actor cannot see at all. The
-    // check runs before findVisibleTo(), so the answer is 403 and not 404 - the same answer
-    // EnsureEmailIsVerified gives on every gated route, where it runs before the controller and
-    // therefore before any repository. A version that checked verification AFTER resolving the
-    // Plan would answer 404 here, and the assertion above would not notice.
-    //
-    // Both requests use the one token and one actor, so no forgetAuthenticatedUser() is needed.
+    // With no verification check ahead of it, visibility is the first refusal again.
     withToken($token->plainTextToken)->deleteJson("/api/v1/plans/{$otherPlan->id}/members/{$owner->id}")
-        ->assertForbidden()
-        ->assertJsonPath('message', 'Your email address is not verified.');
+        ->assertNotFound()
+        ->assertJsonPath('message', 'Plan not found.');
 });
 
 it('leaves a removed member with no further access to the Plan', function (): void {

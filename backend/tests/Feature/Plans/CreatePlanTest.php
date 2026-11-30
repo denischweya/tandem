@@ -208,20 +208,15 @@ it('rejects a missing title, an over-long title, a blank title and a non-IANA ti
     expect(Plan::query()->count())->toBe(0, 'no 422 may leave a row behind');
 });
 
-it('refuses an unverified user with 403 and writes nothing', function (): void {
+it('lets an unverified user create a Plan - verification gates nothing', function (): void {
     $user = userWithPassword(attributes: ['email_verified_at' => null]);
     [, , $access] = signIn($user);
 
-    // The body is EnsureEmailIsVerified's own - abort(403, 'Your email address is not
-    // verified.') - and not AuthorizationException's 'This action is unauthorized.'. Measured:
-    // spec §5.4's table states the wrong sentence for this row.
     withToken($access)->postJson('/api/v1/plans', ['title' => 'Dinner', 'timezone' => 'Europe/London'])
-        ->assertForbidden()
-        ->assertJsonPath('message', 'Your email address is not verified.');
+        ->assertCreated();
 
-    expect(Plan::query()->count())->toBe(0);
-    expect(PlanMember::query()->count())->toBe(0);
-    expect(PlanActivity::query()->count())->toBe(0);
+    expect(Plan::query()->count())->toBe(1);
+    expect(PlanMember::query()->count())->toBe(1);
 });
 
 it('limits one user to thirty an hour and leaves a second user on the same IP alone', function (): void {

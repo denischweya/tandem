@@ -14,7 +14,6 @@ use App\Application\Auth\UnknownOAuthProvider;
 use App\Application\Groups\GroupLimitReached;
 use App\Application\Groups\GroupMemberNotFound;
 use App\Application\Groups\GroupNotFound;
-use App\Application\Plans\ActorEmailNotVerified;
 use App\Application\Plans\InvitationNotFound;
 use App\Application\Plans\InviteNotUsable;
 use App\Application\Plans\NotMessageAuthor;
@@ -115,13 +114,6 @@ function refusalBodyTable(): array
         PlanNotEditable::class => [409, '{"message":"This Plan has been archived."}'],
         PlanNotInvitable::class => [409, '{"message":"This Plan is private, so nobody else can be invited to it."}'],
         OwnerCannotLeave::class => [403, '{"message":"Transfer ownership or archive this Plan before leaving it."}'],
-        // Compact, because it comes from a render() closure - deliberately the same status and
-        // the same sentence EnsureEmailIsVerified's abort(403, ...) produces, so that the one
-        // route whose verification gate lives in the Application layer is indistinguishable to
-        // a JSON client from the routes where the middleware does it. The middleware's version
-        // goes through Handler::prepareJsonResponse() and is PRETTY-PRINTED, so the two are not
-        // byte-identical.
-        ActorEmailNotVerified::class => [403, '{"message":"Your email address is not verified."}'],
         // The chat feature's second addition, and a second odd one out alongside
         // OwnerInviteNotAcceptable below: an authorship check, not a role check, so
         // AuthorizationException's generic pretty-printed body would be indistinguishable from
@@ -349,8 +341,8 @@ function phpFilesUnder(string $directory): array
 // function returns while a needle in real code passes through untouched.
 //
 // This is the fix for the defect recorded against this task under the heading "the scan
-// matches prose, not just code": app/Application/Plans/ActorEmailNotVerified.php's own docblock
-// contains the literal text `abort(403, ...)`, written there deliberately and endorsed on
+// matches prose, not just code": a since-deleted Application exception's docblock
+// contained the literal text `abort(403, ...)`, written there deliberately and endorsed on
 // review, to record that the exception's render() body is byte-identical to the middleware
 // sentence it stands in for. A bare str_contains($source, 'abort(') cannot tell that line from a
 // controller actually calling abort(404, ...), and this project has already hit that exact
@@ -419,8 +411,9 @@ it('renders exactly one compact body for every application exception', function 
     // and because it names the arithmetic: Wave 1a's 3, plus this section's own 8, plus the
     // AcceptInvite lock-race fix's 1, plus the chat feature's own 2 (PlanMessageNotFound,
     // NotMessageAuthor), plus scheduling's 1 (AvailabilitySuggestionNotFound), plus the
-    // people-and-groups wave's 4, plus OAuth's 6.
-    expect($checked)->toBe(25);
+    // people-and-groups wave's 4, plus OAuth's 6, minus ActorEmailNotVerified (deleted when
+    // email verification stopped gating anything).
+    expect($checked)->toBe(24);
 });
 
 it('registers exactly one render closure for every application exception', function (): void {
@@ -439,7 +432,7 @@ it('registers exactly one render closure for every application exception', funct
         $checked++;
     }
 
-    expect($checked)->toBe(25);
+    expect($checked)->toBe(24);
 });
 
 it('covers every application exception class on disk', function (): void {
@@ -464,7 +457,7 @@ it('covers every application exception class on disk', function (): void {
     // no longer exists fails. The two sides cannot be emptied together, because $tabulated is
     // a literal in this file and $onDisk is read off the filesystem.
     expect($onDisk)->toBe($tabulated);
-    expect($onDisk)->toHaveCount(25);
+    expect($onDisk)->toHaveCount(24);
 });
 
 it('reports none of the refusals marked silent in bootstrap/app.php, reports the ones that are not, and still reports a genuine error', function (): void {
@@ -490,7 +483,7 @@ it('reports none of the refusals marked silent in bootstrap/app.php, reports the
         $checked++;
     }
 
-    expect($checked)->toBe(23);
+    expect($checked)->toBe(22);
     expect(capturedLogRecords($logs))->toBe([]);
 
     // Exactly two application exceptions are deliberately reportable, in refusalBodyTable()'s
@@ -575,9 +568,8 @@ it('leaves every refusal status to bootstrap/app.php', function (): void {
         }
 
         // The fix for B30c's root cause: scan the source with every comment blanked out, so a
-        // docblock that MENTIONS one of these constructs - like
-        // ActorEmailNotVerified.php's own, which records that its render() body matches
-        // EnsureEmailIsVerified's abort(403, ...) byte for byte - cannot trip a needle meant for
+        // docblock that MENTIONS one of these constructs - say, a note that a render() body
+        // matches some middleware's abort(403, ...) byte for byte - cannot trip a needle meant for
         // code that CALLS one. See sourceOutsideComments()'s own comment for what this still
         // cannot catch.
         $codeOnly = sourceOutsideComments($source);
@@ -593,10 +585,7 @@ it('leaves every refusal status to bootstrap/app.php', function (): void {
 
     sort($offences);
 
-    // Clean baseline, established by this fix: ActorEmailNotVerified.php's docblock contains
-    // the literal text `abort(403, ...)`, and a scan over raw source text sees it ($offences
-    // would hold one entry before any mutation runs). Scanning outside comments is what makes
-    // this assertion satisfiable on arrival without touching that docblock, which is correct and
-    // endorsed prose, not a defect to fix by rewording it.
+    // Clean baseline: scanning outside comments is what keeps prose that merely mentions
+    // `abort(403, ...)` from tripping this assertion.
     expect($offences)->toBe([]);
 });

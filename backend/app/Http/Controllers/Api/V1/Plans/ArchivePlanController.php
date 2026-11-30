@@ -22,7 +22,7 @@ final class ArchivePlanController
     // archived by spec §9.3 branch 3 has no live owner and no active member at all, so an
     // unarchive route authorized to Owner would have no possible caller on exactly the Plans
     // that reach that state.
-    #[Response(status: 403, description: 'Only the Plan owner can archive a Plan, and the owner account must have a verified email address.', type: 'array{message: string}')]
+    #[Response(status: 403, description: 'Only the Plan owner can archive a Plan.', type: 'array{message: string}')]
     #[Response(status: 404, description: 'No Plan with this identifier is visible to you. A Plan you are not an active member of is indistinguishable from one that does not exist.', type: 'array{message: string}')]
     public function __invoke(Request $request, string $plan, ArchivePlan $archivePlan): PlanResource
     {

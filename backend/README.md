@@ -149,8 +149,11 @@ into `App\Application`; every file declares `strict_types`.
 - `POST /auth/refresh` is unauthenticated by design; the refresh token is the credential.
 - Sign in with Google and Apple (`POST /auth/oauth/{provider}`) verifies the provider's ID token
   against its JWKS and links via `oauth_identities` (ADR 0008).
-- Most write routes also require a verified email (`verified` middleware). `DELETE /me` does
-  not, so any account can be deleted in-app (App Store 5.1.1(v)).
+- Email verification does not gate any route: an unverified account can use the whole API
+  straight after registering. Registration still queues the verification email, and
+  `POST /auth/verify-email` and `POST /auth/email/verification-notification` still work;
+  clients show `email_verified` from `GET /me` as a non-blocking reminder.
+  `tests/Feature/Plans/VerifiedGateTest.php` fails if a route gains the `verified` middleware.
 
 ### Routes
 

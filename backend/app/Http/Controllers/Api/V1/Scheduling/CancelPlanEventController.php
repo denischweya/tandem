@@ -17,7 +17,7 @@ final class CancelPlanEventController
     //
     // Un-confirms the Plan's event: the Plan's `event` reads null again and a new suggestion
     // can be confirmed later. Succeeds when nothing is confirmed, too. Owner or admin only.
-    #[Response(status: 403, description: 'Only the Plan\'s owner or an admin can cancel the confirmed time, or your email address is not verified.', type: 'array{message: string}')]
+    #[Response(status: 403, description: 'Only the Plan\'s owner or an admin can cancel the confirmed time.', type: 'array{message: string}')]
     #[Response(status: 404, description: 'No Plan with this id is visible to the signed-in user.', type: 'array{message: string}')]
     #[Response(status: 409, description: 'The Plan has been archived.', type: 'array{message: string}')]
     public function __invoke(Request $request, string $plan, CancelPlanEvent $cancel): \Illuminate\Http\Response

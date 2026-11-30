@@ -152,7 +152,7 @@
                         }
                     },
                     "403": {
-                        "description": "The signed-in user is a member of this Plan but may not add people to it (only the owner and admins can), or has not verified their email address. The body says which.",
+                        "description": "The signed-in user is a member of this Plan but may not add people to it (only the owner and admins can). The body says which.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -370,24 +370,6 @@
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
-                    "403": {
-                        "description": "Your email address is not verified. Reacting to a message is one of the actions that needs a verified address, because every other member of the Plan will see it.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "message"
-                                    ]
-                                }
-                            }
-                        }
-                    },
                     "404": {
                         "description": "Either no Plan with this id is visible to the signed-in user, or no message with this id belongs to that Plan. The two carry different messages; a message that belongs to a different Plan is indistinguishable from one that does not exist.",
                         "content": {
@@ -463,7 +445,7 @@
                         }
                     },
                     "403": {
-                        "description": "Only the Plan owner can archive a Plan, and the owner account must have a verified email address.",
+                        "description": "Only the Plan owner can archive a Plan.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -648,7 +630,7 @@
                         "description": "No content"
                     },
                     "403": {
-                        "description": "Only the Plan's owner or an admin can cancel the confirmed time, or your email address is not verified.",
+                        "description": "Only the Plan's owner or an admin can cancel the confirmed time.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -760,7 +742,7 @@
                         }
                     },
                     "403": {
-                        "description": "Only the Plan's owner or an admin can confirm a time, or your email address is not verified.",
+                        "description": "Only the Plan's owner or an admin can confirm a time.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -862,24 +844,6 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
-                    },
-                    "403": {
-                        "description": "Your email address is not verified. Creating a Plan is one of the actions that needs a verified address, because everyone you invite will see it.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "message"
-                                    ]
-                                }
-                            }
-                        }
                     },
                     "429": {
                         "description": "Too many Plans created from this account: 30 per hour. Carries Retry-After.",
@@ -1173,7 +1137,7 @@
                         "description": "No content"
                     },
                     "403": {
-                        "description": "Only the Plan owner can delete a Plan, and the owner account must have a verified email address. An Admin can edit a Plan but not delete it.",
+                        "description": "Only the Plan owner can delete a Plan. An Admin can edit a Plan but not delete it.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1314,7 +1278,7 @@
                         }
                     },
                     "403": {
-                        "description": "You are not allowed to edit this Plan: your role is Member, or your email address is not verified.",
+                        "description": "You are not allowed to edit this Plan: your role is Member.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2307,24 +2271,6 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
-                    },
-                    "403": {
-                        "description": "Your email address is not verified. Sending a message is one of the actions that needs a verified address, because every other member of the Plan will see it.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "message"
-                                    ]
-                                }
-                            }
-                        }
                     },
                     "404": {
                         "description": "No Plan with this id is visible to the signed-in user. A Plan that does not exist and a Plan the user is not an active member of answer identically.",
@@ -3425,7 +3371,7 @@
                         }
                     },
                     "403": {
-                        "description": "The signed-in user is a member of this Plan but may not make this change: only the owner can change a member role, the owner role itself is never edited directly, and the signed-in user must have verified their email address. The body says which.",
+                        "description": "The signed-in user is a member of this Plan but may not make this change: only the owner can change a member role, and the owner role itself is never edited directly. The body says which.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3514,7 +3460,7 @@
                         "description": "No content"
                     },
                     "403": {
-                        "description": "The signed-in user may not do this: the Plan owner cannot leave their own Plan, an admin cannot remove another admin or the owner, a member cannot remove anyone, and removing another member requires a verified email address. The body says which.",
+                        "description": "The signed-in user may not do this: the Plan owner cannot leave their own Plan, an admin cannot remove another admin or the owner, and a member cannot remove anyone. The body says which.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3807,24 +3753,6 @@
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
-                    "403": {
-                        "description": "Your email address is not verified. Removing your reaction from a message is one of the actions that needs a verified address, because every other member of the Plan will see it.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "message"
-                                    ]
-                                }
-                            }
-                        }
-                    },
                     "404": {
                         "description": "Either no Plan with this id is visible to the signed-in user, or no message with this id belongs to that Plan. The two carry different messages; a message that belongs to a different Plan is indistinguishable from one that does not exist.",
                         "content": {
@@ -3966,7 +3894,7 @@
                         }
                     },
                     "403": {
-                        "description": "Your email address is not verified.",
+                        "description": "Your role in this Plan may not answer suggested times.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -4162,7 +4090,7 @@
                         }
                     },
                     "403": {
-                        "description": "Only the Plan's owner or an admin can search for times, or your email address is not verified.",
+                        "description": "Only the Plan's owner or an admin can search for times.",
                         "content": {
                             "application/json": {
                                 "schema": {

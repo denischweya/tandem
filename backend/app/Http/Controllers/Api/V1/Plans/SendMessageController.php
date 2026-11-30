@@ -15,12 +15,10 @@ final class SendMessageController
 {
     use RequiresAuthenticatedUser;
 
-    // Three declared statuses, for the same reason CreatePlanController declares its own two:
-    // `verified` and `throttle:` are both route middleware, and Scramble's ErrorResponsesExtension
-    // reads neither. The 404 is declared for the same reason PlanActivityController's is - Scramble
+    // Two declared statuses. The 429 for the same reason CreatePlanController declares its own:
+    // `throttle:` is route middleware, and Scramble's ErrorResponsesExtension does not read it. The 404 is declared for the same reason PlanActivityController's is - Scramble
     // cannot see bootstrap/app.php's exception-render closure. The 401 and the 422 ARE inferred
     // (auth:sanctum, and SendMessageRequest's rules), so they are not declared here.
-    #[Response(status: 403, description: 'Your email address is not verified. Sending a message is one of the actions that needs a verified address, because every other member of the Plan will see it.', type: 'array{message: string}')]
     #[Response(status: 404, description: 'No Plan with this id is visible to the signed-in user. A Plan that does not exist and a Plan the user is not an active member of answer identically.', type: 'array{message: string}')]
     #[Response(status: 429, description: 'Too many messages sent from this account: 30 per minute. Carries Retry-After.', type: 'array{message: string}')]
     public function __invoke(SendMessageRequest $request, string $plan, SendMessage $sendMessage): JsonResponse

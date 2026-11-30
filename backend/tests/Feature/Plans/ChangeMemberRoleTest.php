@@ -387,32 +387,21 @@ it('answers 409 with the archived body on an archived Plan', function (): void {
     expect($membership->refresh()->role)->toBe(MemberRole::Member->value, 'nothing was written');
 });
 
-it('refuses an unverified owner with 403 and the gate body', function (): void {
+it('lets an unverified owner change a role - verification gates nothing', function (): void {
     $owner = User::factory()->unverified()->hasProfile()->create();
     $target = User::factory()->hasProfile()->create();
     $plan = Plan::factory()->create(['owner_id' => $owner->id]);
 
     member($plan, $owner, MemberRole::Owner, '2026-01-01 10:00:00+00');
-    member($plan, $target, MemberRole::Member, '2026-01-02 10:00:00+00');
+    $membership = member($plan, $target, MemberRole::Member, '2026-01-02 10:00:00+00');
 
     $token = $owner->createToken('api', ['*'], now()->addMinutes(15));
 
-    // Spec §7.5 gates this route: changing a role acts on another member's behalf and creates
-    // state every member sees. The verdict itself is recorded in the partition map in
-    // "gates exactly the Plan routes spec 7.5 names, read off the route table", which builds
-    // its side from the real route table - so shipping this route ungated reds there too.
-    //
-    // The body is EnsureEmailIsVerified's own, measured from vendor - spec §5.4's table says
-    // "This action is unauthorized." for this case and is wrong (baseline S-27). patchJson()
-    // sets Accept: application/json, which is the one header value for which that middleware
-    // aborts 403 at all: for Accept: */*, text/html or no Accept header it tries to redirect to
-    // the route `verification.notice`, which routes/web.php does not define, and the response
-    // is 500 {"message": "Server Error"}.
     withToken($token->plainTextToken)->patchJson("/api/v1/plans/{$plan->id}/members/{$target->id}", [
         'role' => MemberRole::Admin->value,
-    ])
-        ->assertForbidden()
-        ->assertJsonPath('message', 'Your email address is not verified.');
+    ])->assertOk();
+
+    expect($membership->refresh()->role)->toBe(MemberRole::Admin->value);
 });
 
 it('rejects a role the matrix does not contain with 422', function (): void {

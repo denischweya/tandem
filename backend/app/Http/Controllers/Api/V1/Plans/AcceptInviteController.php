@@ -21,7 +21,7 @@ final class AcceptInviteController
     // Scramble's own exception-to-response extensions do not recognise, so neither publishes
     // without being authored here.
     //
-    // No 403: this route carries no `verified` middleware (§7.5) and performs no role check, so
+    // No 403: this route performs no role check, so
     // there is no authorization failure to document. No 429: §13.4 gives it no limit.
     //
     // {plan} is a raw string, never a type-hinted Plan: SubstituteBindings sorts AFTER

@@ -59,8 +59,8 @@ deleted or suspended are hidden from `members`.
 
 ### POST /plans/{plan}/members
 
-- Owner or admin only (`Capability::InviteMembers`), `verified` required; same order and bodies
-  as `POST /plans/{plan}/invites`: 404 non-member, 403 member/unverified, 409 archived or private.
+- Owner or admin only (`Capability::InviteMembers`); same order and bodies as
+  `POST /plans/{plan}/invites`: 404 non-member, 403 member, 409 archived or private.
 - `user_ids` must all be your People (422 otherwise). `group_id` must be one of your Groups
   (`422 errors.group_id`); its members who are no longer your People are skipped and reported in
   `unchanged_user_ids`.
@@ -78,8 +78,8 @@ deleted or suspended are hidden from `members`.
   `member`), and writes an `invitation.cancelled` activity (actor = organiser, subject = the
   invitee, no metadata). The person can be asked again later.
 - Both: owner or admin only (`Capability::InviteMembers`, so an admin may cancel an invitation the
-  owner sent), `verified` required, not throttled - the same gates as `GET/DELETE
-  /plans/{plan}/invites`. Order: 404 non-member (`Plan not found.`), 403 member/unverified. The
+  owner sent), not throttled - the same gates as `GET/DELETE
+  /plans/{plan}/invites`. Order: 404 non-member (`Plan not found.`), 403 member. The
   list is readable on an archived Plan; cancelling there is `409`.
 - Cancelling something that is not a pending invitation (never asked, already active, already
   answered or cancelled, invited to another Plan, the owner, malformed or uppercase id) is the
@@ -95,7 +95,6 @@ deleted or suspended are hidden from `members`.
   organiser may ask again later.
 - Every "nothing to answer" case - no row, not invited, someone else's, malformed or uppercase
   id - is one body: `404 {"message":"That invitation is no longer available."}`.
-- Not behind `verified` (answering a question someone else asked, like `plans.join`).
 - A pending direct invitation is also settled if the person joins through an invite link.
 
 ## Account deletion
@@ -115,7 +114,6 @@ themselves still follow §9.3 step 2 (transfer to an admin, then a member, else 
 - 50 Groups per owner, 50 members per Group, name 80 chars (`App\Domain\Groups\GroupLimits`).
 - `throttle:groups-write` (60/hour/user) on `POST /groups` and `POST /groups/{group}/members`.
   Reads, renames, deletes and member removals are not limited.
-- Group routes are not behind `verified`: they create no state anyone else can see.
 
 ## Activity types
 

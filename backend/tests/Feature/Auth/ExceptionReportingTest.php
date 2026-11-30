@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Application\Auth\InvalidCredentials;
 use App\Application\Auth\InvalidPasswordResetToken;
 use App\Application\Auth\InvalidRefreshToken;
-use App\Application\Plans\ActorEmailNotVerified;
 use App\Application\Plans\OwnerCannotLeave;
 use App\Application\Plans\PlanMemberNotFound;
 use App\Application\Plans\PlanNotEditable;
@@ -56,10 +55,7 @@ it('does not report the three expected auth failures, but still reports a genuin
  * Each happens at a rate that scales with traffic rather than with bugs: a non-member probing a
  * Plan id (PlanNotVisible), an owner naming a {user} who is no longer an active member
  * (PlanMemberNotFound), a client acting on a Plan that was archived while its screen was open
- * (PlanNotEditable), an owner tapping "leave" on their own Plan (OwnerCannotLeave), and an
- * unverified actor removing another member (ActorEmailNotVerified) - the last being the one
- * `verified` refusal in this API raised from the Application layer rather than by
- * EnsureEmailIsVerified, which Laravel never reports either.
+ * (PlanNotEditable), and an owner tapping "leave" on their own Plan (OwnerCannotLeave).
  *
  * Named rather than counted: the previous wording said "the three expected Plan refusals" in
  * both the name and the assertion message, and this task's two entries falsified both. A count
@@ -89,10 +85,9 @@ it('does not report the Plan refusals that are expected control flow', function 
     $handler->report(new PlanMemberNotFound);
     $handler->report(new PlanNotEditable);
     $handler->report(new OwnerCannotLeave);
-    $handler->report(new ActorEmailNotVerified);
 
     expect(capturedLogRecords($logs))->toBe(
         [],
-        'PlanNotVisible, PlanMemberNotFound, PlanNotEditable, OwnerCannotLeave and ActorEmailNotVerified must every one be in dontReport()',
+        'PlanNotVisible, PlanMemberNotFound, PlanNotEditable and OwnerCannotLeave must every one be in dontReport()',
     );
 });
