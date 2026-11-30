@@ -1260,7 +1260,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description The signed-in user is a member of this Plan but may not add people to it (only the owner and admins can), or has not verified their email address. The body says which. */
+            /** @description The signed-in user is a member of this Plan but may not add people to it (only the owner and admins can). The body says which. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1331,17 +1331,6 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description Your email address is not verified. Reacting to a message is one of the actions that needs a verified address, because every other member of the Plan will see it. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        message: string;
-                    };
-                };
-            };
             /** @description Either no Plan with this id is visible to the signed-in user, or no message with this id belongs to that Plan. The two carry different messages; a message that belongs to a different Plan is indistinguishable from one that does not exist. */
             404: {
                 headers: {
@@ -1390,7 +1379,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description Only the Plan owner can archive a Plan, and the owner account must have a verified email address. */
+            /** @description Only the Plan owner can archive a Plan. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1525,7 +1514,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description Only the Plan's owner or an admin can cancel the confirmed time, or your email address is not verified. */
+            /** @description Only the Plan's owner or an admin can cancel the confirmed time. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1588,7 +1577,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description Only the Plan's owner or an admin can confirm a time, or your email address is not verified. */
+            /** @description Only the Plan's owner or an admin can confirm a time. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1680,17 +1669,6 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description Your email address is not verified. Creating a Plan is one of the actions that needs a verified address, because everyone you invite will see it. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        message: string;
-                    };
-                };
-            };
             422: components["responses"]["ValidationException"];
             /** @description Too many Plans created from this account: 30 per hour. Carries Retry-After. */
             429: {
@@ -1857,7 +1835,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description Only the Plan owner can delete a Plan, and the owner account must have a verified email address. An Admin can edit a Plan but not delete it. */
+            /** @description Only the Plan owner can delete a Plan. An Admin can edit a Plan but not delete it. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1908,7 +1886,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description You are not allowed to edit this Plan: your role is Member, or your email address is not verified. */
+            /** @description You are not allowed to edit this Plan: your role is Member. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2473,17 +2451,6 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description Your email address is not verified. Sending a message is one of the actions that needs a verified address, because every other member of the Plan will see it. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        message: string;
-                    };
-                };
-            };
             /** @description No Plan with this id is visible to the signed-in user. A Plan that does not exist and a Plan the user is not an active member of answer identically. */
             404: {
                 headers: {
@@ -3126,7 +3093,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description The signed-in user may not do this: the Plan owner cannot leave their own Plan, an admin cannot remove another admin or the owner, a member cannot remove anyone, and removing another member requires a verified email address. The body says which. */
+            /** @description The signed-in user may not do this: the Plan owner cannot leave their own Plan, an admin cannot remove another admin or the owner, and a member cannot remove anyone. The body says which. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3189,7 +3156,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description The signed-in user is a member of this Plan but may not make this change: only the owner can change a member role, the owner role itself is never edited directly, and the signed-in user must have verified their email address. The body says which. */
+            /** @description The signed-in user is a member of this Plan but may not make this change: only the owner can change a member role, and the owner role itself is never edited directly. The body says which. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3368,17 +3335,6 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description Your email address is not verified. Removing your reaction from a message is one of the actions that needs a verified address, because every other member of the Plan will see it. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        message: string;
-                    };
-                };
-            };
             /** @description Either no Plan with this id is visible to the signed-in user, or no message with this id belongs to that Plan. The two carry different messages; a message that belongs to a different Plan is indistinguishable from one that does not exist. */
             404: {
                 headers: {
@@ -3479,7 +3435,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description Your email address is not verified. */
+            /** @description Your role in this Plan may not answer suggested times. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3597,7 +3553,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description Only the Plan's owner or an admin can search for times, or your email address is not verified. */
+            /** @description Only the Plan's owner or an admin can search for times. */
             403: {
                 headers: {
                     [name: string]: unknown;
