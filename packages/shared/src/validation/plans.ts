@@ -70,6 +70,11 @@ type PlanInviteListItem =
   paths['/plans/{plan}/invites']['get']['responses'][200]['content']['application/json']['data'][number];
 type PlanInviteCreatedBody =
   paths['/plans/{plan}/invites']['post']['responses'][201]['content']['application/json']['data'];
+type SmsInvitesBody =
+  paths['/plans/{plan}/invites/sms']['post']['responses'][200]['content']['application/json']['data'];
+type SendSmsInvitesBody = NonNullable<
+  paths['/plans/{plan}/invites/sms']['post']['requestBody']
+>['content']['application/json'];
 type InvitePreviewBody =
   paths['/invites/{token}']['get']['responses'][200]['content']['application/json']['data'];
 
@@ -214,6 +219,48 @@ export const PlanInviteCreatedResourceSchema = z.object({
 
 export type _PlanInviteCreatedResourceAcceptsCreateResponse = Expect<
   WireEquivalent<PlanInviteCreatedBody, z.input<typeof PlanInviteCreatedResourceSchema>>
+>;
+
+/**
+ * A phone number as the API's PhoneNumber value object stores it: E.164, a plus sign and eight
+ * to fifteen digits, the first of them not zero. The server also tolerates spaces, dots,
+ * hyphens, brackets and a leading `00`; clients normalise before sending, so this is the strict
+ * form, and it is also the form every `phone_number` in a response takes.
+ */
+export const E164_PHONE_NUMBER = /^\+[1-9][0-9]{7,14}$/;
+
+/**
+ * Mirrors SendSmsInvitesRequest::rules() - POST /plans/{plan}/invites/sms: one to ten phone
+ * numbers, each texted its own single-use invite link. The pattern is the server's
+ * ValidPhoneNumber rule, which the document cannot publish; a national number ("0712 345 678")
+ * is refused here as it is there, because only the client knows which country it belongs to.
+ */
+export const SendSmsInvitesRequestSchema = z.object({
+  phone_numbers: z.array(z.string().trim().max(32).regex(E164_PHONE_NUMBER)).min(1).max(10),
+});
+
+export type _SendSmsInvitesMatchesApi = Expect<
+  WireEquivalent<z.infer<typeof SendSmsInvitesRequestSchema>, SendSmsInvitesBody>
+>;
+
+/**
+ * Mirrors SmsInvitesResource::toArray(): one row per distinct number requested, in request
+ * order, with the number in E.164. `status` IS an enum here, unlike the other Resource fields
+ * in this file: the Resource publishes it as a literal union rather than through a PHP enum.
+ * `already_invited` means this Plan texted that number in the last day; `failed` covers every
+ * other reason nothing was sent, and the number can be tried again later.
+ */
+export const SmsInvitesResourceSchema = z.object({
+  results: z.array(
+    z.object({
+      phone_number: z.string(),
+      status: z.enum(['sent', 'already_invited', 'failed']),
+    }),
+  ),
+});
+
+export type _SmsInvitesResourceAcceptsSendResponse = Expect<
+  WireEquivalent<SmsInvitesBody, z.input<typeof SmsInvitesResourceSchema>>
 >;
 
 /**
