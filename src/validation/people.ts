@@ -57,6 +57,8 @@ const apiTimestamp = z.iso.datetime({ offset: true });
 export const PersonResourceSchema = z.object({
   user_id: z.uuid(),
   display_name: z.string(),
+  /** The person's profile photo URL, or null when they have none. Always present. */
+  avatar_url: z.string().nullable(),
   shared_plan_count: z.number().int(),
   last_planned_at: apiTimestamp,
 });
@@ -79,6 +81,8 @@ export type _PersonPageAcceptsListResponse = Expect<
 export const GroupMemberResourceSchema = z.object({
   user_id: z.uuid(),
   display_name: z.string(),
+  /** The person's profile photo URL, or null when they have none. Always present. */
+  avatar_url: z.string().nullable(),
   added_at: apiTimestamp,
 });
 
@@ -172,6 +176,8 @@ export type _PlanInvitationPageAcceptsListResponse = Expect<
 export const PendingInvitationResourceSchema = z.object({
   user_id: z.uuid(),
   display_name: z.string(),
+  /** The person's profile photo URL, or null when they have none. Always present. */
+  avatar_url: z.string().nullable(),
   invited_at: apiTimestamp,
 });
 

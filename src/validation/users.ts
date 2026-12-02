@@ -43,3 +43,33 @@ export const UpdateProfileSchema = z.object({
 export type _UpdateProfileMatchesApi = Expect<
   WireEquivalent<z.infer<typeof UpdateProfileSchema>, UpdateProfileBody>
 >;
+
+/**
+ * POST /me/avatar's request body: multipart/form-data with ONE part. There is no Zod schema for
+ * it - the part is a file, which a client builds as `FormData`, not as JSON - so what is shared
+ * instead is the part's name and the limits UploadAvatarRequest enforces, for clients to prepare
+ * an image the server will accept (crop to a square, downsize, re-encode) before sending it.
+ *
+ * DELETE /me/avatar takes no body. Both answer 200 with a UserResource (`UserSchema`).
+ */
+type UploadAvatarBody =
+  paths['/me/avatar']['post']['requestBody']['content']['multipart/form-data'];
+
+/** The multipart part name. Proved against the generated type below. */
+export const AVATAR_UPLOAD_FIELD = 'avatar';
+
+export type _AvatarUploadFieldMatchesApi = Expect<
+  WireEquivalent<Record<typeof AVATAR_UPLOAD_FIELD, string>, UploadAvatarBody>
+>;
+
+/**
+ * Mirrors UploadAvatarRequest's constants. The server decides the type from the file's bytes,
+ * not from its name or declared content type. `maxKilobytes` is checked against openapi.json
+ * by users.test.ts; the document does not publish the other two, so they are mirrored by hand.
+ */
+export const AVATAR_UPLOAD_LIMITS = {
+  maxKilobytes: 2048,
+  minDimension: 64,
+  maxDimension: 2048,
+  mimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
+} as const;

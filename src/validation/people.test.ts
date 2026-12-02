@@ -73,6 +73,7 @@ describe('response schemas', () => {
         {
           user_id: id(1),
           display_name: 'Amina',
+          avatar_url: null,
           shared_plan_count: 2,
           last_planned_at: '2026-05-01T10:00:00.000+00:00',
         },
@@ -88,6 +89,7 @@ describe('response schemas', () => {
       strictPerson.safeParse({
         user_id: id(1),
         display_name: 'Amina',
+        avatar_url: null,
         shared_plan_count: 1,
         last_planned_at: '2026-05-01T10:00:00.000+00:00',
         email: 'amina@example.test',
@@ -107,6 +109,7 @@ describe('response schemas', () => {
     const member = {
       user_id: id(1),
       display_name: 'Amina',
+      avatar_url: null,
       added_at: '2026-05-01T10:00:00.000+00:00',
     };
 
@@ -144,6 +147,7 @@ describe('response schemas', () => {
     const row = {
       user_id: id(3),
       display_name: 'Amina',
+      avatar_url: null,
       invited_at: '2026-05-01T10:00:00.000+00:00',
     };
     expect(

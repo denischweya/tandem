@@ -102,6 +102,8 @@ export const PlanMessageResourceSchema = z.object({
   plan_id: z.uuid(),
   user_id: z.uuid().nullable(),
   user_display_name: z.string().nullable(),
+  /** The author's profile photo URL; null with no photo or an anonymised author. */
+  user_avatar_url: z.string().nullable(),
   body: z.string(),
   edited_at: apiTimestamp.nullable(),
   created_at: apiTimestamp,
