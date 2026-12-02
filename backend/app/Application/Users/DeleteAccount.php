@@ -11,6 +11,7 @@ use App\Domain\Shared\Clock;
 use App\Infrastructure\Auth\AccessTokenRevoker;
 use App\Infrastructure\Auth\OAuth\RevokeAppleRefreshToken;
 use App\Infrastructure\Outbox\OutboxWriter;
+use App\Infrastructure\Users\AvatarStorage;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\ManualBusyBlock;
@@ -47,6 +48,7 @@ final readonly class DeleteAccount
         private Clock $clock,
         private AccessTokenRevoker $accessTokens,
         private OutboxWriter $outbox,
+        private AvatarStorage $avatars,
     ) {}
 
     /**
@@ -196,6 +198,18 @@ final readonly class DeleteAccount
                 ->get()
                 ->each(fn (OAuthIdentity $identity) => RevokeAppleRefreshToken::dispatchFor($identity, 'account_deleted'));
             $user->oauthIdentities()->delete();
+
+            // The profile photo is a picture of the person, so it goes now rather than at the
+            // day-30 purge - and the purge's cascade would only ever remove the row, never the
+            // file. The row is cleared inside the transaction; the file is deleted only once
+            // the transaction has committed, so a rolled-back deletion (see above) leaves a
+            // profile that still points at a file that still exists.
+            $avatarPath = $user->profile->avatar_path;
+
+            if ($avatarPath !== null) {
+                $user->profile()->update(['avatar_path' => null]);
+                DB::afterCommit(fn () => $this->avatars->delete($avatarPath));
+            }
 
             // Step 5. A soft delete: users.deleted_at exists so the day-30 purge
             // (App\Console\Commands\PurgeDeletedUsersCommand) has something to find, and so

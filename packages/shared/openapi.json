@@ -486,6 +486,79 @@
                 }
             }
         },
+        "/me/avatar": {
+            "post": {
+                "operationId": "me.avatar.store",
+                "tags": [
+                    "Avatar"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UploadAvatarRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`UserResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/UserResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "me.avatar.destroy",
+                "tags": [
+                    "Avatar"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`UserResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/UserResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/me/busy-blocks": {
             "get": {
                 "operationId": "me.busy-blocks.show",
@@ -4808,6 +4881,12 @@
                     "display_name": {
                         "type": "string"
                     },
+                    "avatar_url": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
                     "added_at": {
                         "type": "string",
                         "format": "date-time"
@@ -4816,6 +4895,7 @@
                 "required": [
                     "user_id",
                     "display_name",
+                    "avatar_url",
                     "added_at"
                 ],
                 "title": "GroupMemberResource"
@@ -5038,6 +5118,12 @@
                     "display_name": {
                         "type": "string"
                     },
+                    "avatar_url": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
                     "invited_at": {
                         "type": "string",
                         "format": "date-time"
@@ -5046,6 +5132,7 @@
                 "required": [
                     "user_id",
                     "display_name",
+                    "avatar_url",
                     "invited_at"
                 ],
                 "title": "PendingInvitationResource"
@@ -5059,6 +5146,12 @@
                     "display_name": {
                         "type": "string"
                     },
+                    "avatar_url": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
                     "shared_plan_count": {
                         "type": "integer"
                     },
@@ -5070,6 +5163,7 @@
                 "required": [
                     "user_id",
                     "display_name",
+                    "avatar_url",
                     "shared_plan_count",
                     "last_planned_at"
                 ],
@@ -5329,6 +5423,12 @@
                     "display_name": {
                         "type": "string"
                     },
+                    "avatar_url": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
                     "role": {
                         "type": "string"
                     },
@@ -5343,6 +5443,7 @@
                 "required": [
                     "user_id",
                     "display_name",
+                    "avatar_url",
                     "role",
                     "status",
                     "joined_at"
@@ -5390,6 +5491,12 @@
                             "null"
                         ]
                     },
+                    "user_avatar_url": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
                     "body": {
                         "type": "string"
                     },
@@ -5420,6 +5527,7 @@
                     "plan_id",
                     "user_id",
                     "user_display_name",
+                    "user_avatar_url",
                     "body",
                     "edited_at",
                     "created_at",
@@ -5857,6 +5965,21 @@
                 },
                 "title": "UpdateProfileRequest"
             },
+            "UploadAvatarRequest": {
+                "type": "object",
+                "properties": {
+                    "avatar": {
+                        "type": "string",
+                        "format": "binary",
+                        "contentMediaType": "application/octet-stream",
+                        "description": "Maximum file size: 2048 kilobytes."
+                    }
+                },
+                "required": [
+                    "avatar"
+                ],
+                "title": "UploadAvatarRequest"
+            },
             "UserResource": {
                 "type": "object",
                 "properties": {
@@ -5872,6 +5995,12 @@
                     "display_name": {
                         "type": "string"
                     },
+                    "avatar_url": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
                     "timezone": {
                         "type": "string"
                     },
@@ -5884,6 +6013,7 @@
                     "email",
                     "email_verified",
                     "display_name",
+                    "avatar_url",
                     "timezone",
                     "locale"
                 ],

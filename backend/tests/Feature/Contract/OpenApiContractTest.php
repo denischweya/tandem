@@ -32,6 +32,7 @@ use App\Http\Requests\Api\V1\Scheduling\RespondToSuggestionRequest;
 use App\Http\Requests\Api\V1\Scheduling\SearchAvailabilityRequest;
 use App\Http\Requests\Api\V1\Scheduling\SyncBusyBlocksRequest;
 use App\Http\Requests\Api\V1\UpdateProfileRequest;
+use App\Http\Requests\Api\V1\UploadAvatarRequest;
 use Dedoc\Scramble\Attributes\Response as ScrambleResponseAttribute;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Routing\Route as RoutingRoute;
@@ -750,8 +751,9 @@ it('wraps every success response in the data envelope', function (): void {
     // enveloped and four bodyless. The verification-email resend adds two bodyless (its 202
     // and its 204). OAuth (ADR 0008) adds two enveloped (sign-in, list identities) and one
     // bodyless (unlink). Withdrawing busy blocks adds one bodyless. Texting invite links adds
-    // one enveloped.
-    expect([$enveloped, $bodyless])->toBe([40, 19]);
+    // one enveloped. The profile photo adds two enveloped (upload and remove both answer with
+    // the user).
+    expect([$enveloped, $bodyless])->toBe([42, 19]);
 });
 
 it('publishes both session expiries as date-time, not as a bare string', function (): void {
@@ -864,6 +866,8 @@ it('publishes required-versus-optional exactly as the rules state it', function 
         'SendSmsInvitesRequest' => SendSmsInvitesRequest::class,
         // POST /auth/oauth/{provider} (ADR 0008). A body schema, no @query keys.
         'OAuthSignInRequest' => OAuthSignInRequest::class,
+        // POST /me/avatar. The one multipart/form-data body in the API: a single required file.
+        'UploadAvatarRequest' => UploadAvatarRequest::class,
     ];
 
     expect(array_keys($classes))->toEqualCanonicalizing(
@@ -1103,6 +1107,10 @@ it('publishes the IANA note on registration timezone, and no other prose anywher
         // Deliberate, client-facing: the IANA sentence again, plus when the field is used -
         // only if the sign-in creates the account.
         'components.schemas.OAuthSignInRequest.properties.timezone.description',
+        // Written by Scramble from the `max:` rule on a file ("Maximum file size: 2048
+        // kilobytes."), not by anyone's docblock. Client-facing and wanted: a binary part has
+        // no maxLength to carry the limit, so this sentence is the only place it is published.
+        'components.schemas.UploadAvatarRequest.properties.avatar.description',
     ], 'Published prose must be deliberate. Anything new here is either a client-facing '
         .'description that belongs in this list, or internal reasoning that leaked through one '
         .'of spec §5.2\'s harvest positions.');
@@ -1297,6 +1305,11 @@ it('publishes the IANA note on registration timezone, and no other prose anywher
         'paths./me/identities/{provider}.delete.responses.204.description',
         'paths./me/identities/{provider}.delete.responses.404.description',
         'paths./me/identities/{provider}.delete.responses.409.description',
+        // The profile photo routes: one inferred 200 each, plus the size-limit sentence
+        // Scramble writes on the file part, which $prose above allows by name.
+        'components.schemas.UploadAvatarRequest.properties.avatar.description',
+        'paths./me/avatar.post.responses.200.description',
+        'paths./me/avatar.delete.responses.200.description',
         'paths./auth/register.post.responses.201.description',
         'paths./auth/register.post.responses.429.description',
         'paths./auth/reset-password.post.responses.204.description',

@@ -10,6 +10,7 @@ use App\Application\Plans\PlanMessageReactionSummary;
 use App\Application\Plans\PlanMessageRepository;
 use App\Application\Plans\PlanMessageSummary;
 use App\Domain\Shared\PageCursor;
+use App\Infrastructure\Users\AvatarStorage;
 use App\Models\PlanMessage;
 use App\Models\PlanMessageReaction;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -37,7 +38,7 @@ use RuntimeException;
  * for actor names. create() is the one exception, and deliberately so: a message that was just
  * inserted cannot yet have a reaction, so reactions: [] there is correct, not a placeholder.
  *
- * userDisplayName comes from displayNamesByUserId() below, which mirrors
+ * userDisplayName comes from profilesByUserId() below, which mirrors
  * EloquentPlanActivityRepository::listForPlan()'s own batched user_profiles lookup exactly: the
  * page's DISTINCT non-null user_ids in one whereIn, never a lookup per row. Unlike reactions it
  * is populated on EVERY path including create() and update(), because both of those summaries
@@ -47,6 +48,8 @@ use RuntimeException;
  */
 final readonly class EloquentPlanMessageRepository implements PlanMessageRepository
 {
+    public function __construct(private AvatarStorage $avatars) {}
+
     public function create(string $planId, string $userId, string $body): PlanMessageSummary
     {
         $message = new PlanMessage;
@@ -59,7 +62,7 @@ final readonly class EloquentPlanMessageRepository implements PlanMessageReposit
         // $message->edited_at (null on a row that was just inserted, so the literal null this
         // used to pass is what toSummary() already computes), and routing through it is what
         // keeps the display-name lookup in ONE place rather than three.
-        return self::toSummary($message);
+        return $this->toSummary($message);
     }
 
     public function listForPlan(string $planId, string $viewerId, PageQuery $query): CursorPage
@@ -98,7 +101,8 @@ final readonly class EloquentPlanMessageRepository implements PlanMessageReposit
         // people asks for three ids, not twenty - and a page of entirely anonymised messages
         // asks nothing at all. Mirrors EloquentPlanActivityRepository::listForPlan()'s own
         // actor-name lookup line for line.
-        $displayNames = self::displayNamesByUserId($page->pluck('user_id')->filter()->unique()->values()->all());
+        $authorIds = $page->pluck('user_id')->filter()->unique()->values()->all();
+        [$displayNames, $avatarPaths] = self::profilesByUserId($authorIds);
 
         // A plain push loop, not $page->values()->map(...)->all(): PHPStan's list-inference rule
         // accepts the former and not the latter for a constructor typed list<PlanMessageSummary>
@@ -124,6 +128,7 @@ final readonly class EloquentPlanMessageRepository implements PlanMessageReposit
                 createdAt: Carbon::parse($row->created_at)->toImmutable(),
                 updatedAt: Carbon::parse($row->updated_at)->toImmutable(),
                 reactions: $reactionsByMessageId[$row->id] ?? [],
+                userAvatarUrl: $row->user_id === null ? null : $this->avatars->url($avatarPaths[$row->user_id] ?? null),
             );
         }
 
@@ -165,7 +170,7 @@ final readonly class EloquentPlanMessageRepository implements PlanMessageReposit
 
         $reactions = self::reactionsByMessageId([$message->id], null)[$message->id] ?? [];
 
-        return self::toSummary($message, $reactions);
+        return $this->toSummary($message, $reactions);
     }
 
     /**
@@ -189,7 +194,7 @@ final readonly class EloquentPlanMessageRepository implements PlanMessageReposit
         $message->edited_at = Carbon::now();
         $message->save();
 
-        return self::toSummary($message);
+        return $this->toSummary($message);
     }
 
     /** See update()'s own comment for why this is find(), not softDelete()'s former findOrFail(). */
@@ -218,9 +223,9 @@ final readonly class EloquentPlanMessageRepository implements PlanMessageReposit
      *
      * @param  list<PlanMessageReactionSummary>  $reactions
      */
-    private static function toSummary(PlanMessage $message, array $reactions = []): PlanMessageSummary
+    private function toSummary(PlanMessage $message, array $reactions = []): PlanMessageSummary
     {
-        $displayNames = self::displayNamesByUserId($message->user_id === null ? [] : [$message->user_id]);
+        [$displayNames, $avatarPaths] = self::profilesByUserId($message->user_id === null ? [] : [$message->user_id]);
 
         return new PlanMessageSummary(
             id: $message->id,
@@ -233,6 +238,7 @@ final readonly class EloquentPlanMessageRepository implements PlanMessageReposit
             createdAt: $message->created_at->toImmutable(),
             updatedAt: $message->updated_at->toImmutable(),
             reactions: $reactions,
+            userAvatarUrl: $message->user_id === null ? null : $this->avatars->url($avatarPaths[$message->user_id] ?? null),
         );
     }
 
@@ -369,22 +375,30 @@ final readonly class EloquentPlanMessageRepository implements PlanMessageReposit
      * stand for "nothing to ask" in both cases - a page of entirely anonymised messages issues
      * no query at all.
      *
+     * The avatar paths ride along in the same query: display names keyed by user id first,
+     * then avatar paths keyed the same way, holding only the users who have a photo.
+     *
      * @param  array<int, string>  $userIds
-     * @return array<string, string>
+     * @return array{array<string, string>, array<string, string>}
      */
-    private static function displayNamesByUserId(array $userIds): array
+    private static function profilesByUserId(array $userIds): array
     {
         if ($userIds === []) {
-            return [];
+            return [[], []];
         }
 
         $names = [];
+        $avatarPaths = [];
 
-        foreach (DB::table('user_profiles')->whereIn('user_id', $userIds)->get(['user_id', 'display_name']) as $row) {
+        foreach (DB::table('user_profiles')->whereIn('user_id', $userIds)->get(['user_id', 'display_name', 'avatar_path']) as $row) {
             $names[(string) $row->user_id] = (string) $row->display_name;
+
+            if (is_string($row->avatar_path) && $row->avatar_path !== '') {
+                $avatarPaths[(string) $row->user_id] = $row->avatar_path;
+            }
         }
 
-        return $names;
+        return [$names, $avatarPaths];
     }
 
     /** §6.2 caps a page at 100 - matching every sibling repository's own pageSize(). */

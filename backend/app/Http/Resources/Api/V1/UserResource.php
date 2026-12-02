@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Resources\Api\V1;
 
+use App\Infrastructure\Users\AvatarStorage;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -36,6 +37,11 @@ final class UserResource extends JsonResource
             'email' => $this->email,
             'email_verified' => $this->email_verified_at !== null,
             'display_name' => $this->profile->display_name,
+            // A URL on the configured avatar disk, or null when the user has no photo. Never the
+            // stored path: where the files live is configuration, not contract. The @var is for
+            // Scramble, which cannot see through resolve() and would otherwise fail the export.
+            /** @var string|null */
+            'avatar_url' => resolve(AvatarStorage::class)->url($this->profile->avatar_path),
             'timezone' => $this->profile->timezone,
             'locale' => $this->profile->locale,
         ];

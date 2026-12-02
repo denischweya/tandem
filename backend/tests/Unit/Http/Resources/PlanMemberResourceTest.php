@@ -17,11 +17,13 @@ it('renders every published field', function (): void {
         role: MemberRole::Member,
         status: MemberStatus::Active,
         joinedAt: Carbon::parse('2026-09-01 09:00:00+00:00'),
+        avatarUrl: 'https://cdn.example.test/avatars/ada.jpg',
     );
 
     expect((new PlanMemberResource($summary))->toArray(new Request))->toBe([
         'user_id' => '0192f0a1-0000-7000-8000-000000000002',
         'display_name' => 'Ada Lovelace',
+        'avatar_url' => 'https://cdn.example.test/avatars/ada.jpg',
         'role' => 'member',
         'status' => 'active',
         // Milliseconds, not the brief's literal: DATE_RFC3339_EXTENDED is 'Y-m-d\TH:i:s.vP'

@@ -133,6 +133,10 @@ it('accounts for every api/v1 route as Wave 1a, a Plan route, or a named exempti
         // Resending the caller's own verification email: names no Plan, acts only on the
         // caller. Covered by tests/Feature/Auth/ResendVerificationEmailTest.php.
         'post /auth/email/verification-notification',
+        // The caller's own profile photo: names no Plan and acts only on the caller's own
+        // user_profiles row. Covered by tests/Feature/Me/AvatarTest.php.
+        'post /me/avatar',
+        'delete /me/avatar',
     ];
 
     // ADR 0008's OAuth routes. Sign-in is a Wave 1a-shaped auth route reached before there is

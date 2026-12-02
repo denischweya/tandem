@@ -36,5 +36,7 @@ final readonly class PlanMessageSummary
         public DateTimeImmutable $createdAt,
         public DateTimeImmutable $updatedAt,
         public array $reactions,
+        /** The author's profile photo URL; null with no photo or an anonymised author. */
+        public ?string $userAvatarUrl = null,
     ) {}
 }

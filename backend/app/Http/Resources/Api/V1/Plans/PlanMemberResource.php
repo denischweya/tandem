@@ -23,6 +23,7 @@ final class PlanMemberResource extends JsonResource
         return [
             'user_id' => $this->userId,
             'display_name' => $this->displayName,
+            'avatar_url' => $this->avatarUrl,
             'role' => $this->role->value,
             'status' => $this->status->value,
             /** @format date-time */

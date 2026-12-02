@@ -80,6 +80,7 @@ To reach the API from a phone or simulator running `tandem-mobile`, `make api` a
 | `GOOGLE_OAUTH_{IOS,ANDROID,WEB}_CLIENT_ID` | empty | Sign in with Google (ADR 0008). Empty disables the provider. |
 | `APPLE_OAUTH_BUNDLE_ID`, `APPLE_OAUTH_SERVICES_ID` | empty | Sign in with Apple. Empty disables it. |
 | `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | empty | Optional; enables Apple token revocation on unlink / account deletion. |
+| `AVATAR_DISK` | `public` | Filesystem disk for profile photos (`config/avatars.php`); it must serve files publicly. `public` needs `artisan storage:link` once. Production can use `s3` with the `AWS_*` variables, which also needs the `league/flysystem-aws-s3-v3` package (not installed). |
 
 ---
 
@@ -165,7 +166,7 @@ regardless of `Accept` (`ForceJsonResponses`).
 | File | Endpoints |
 |---|---|
 | `auth.php` | `POST /auth/{register,login,verify-email,refresh,logout,forgot-password,reset-password}`, `POST /auth/email/verification-notification`, `POST /auth/oauth/{provider}` |
-| `me.php` | `GET\|PATCH\|DELETE /me`, `GET /me/identities`, `DELETE /me/identities/{provider}` |
+| `me.php` | `GET\|PATCH\|DELETE /me`, `POST\|DELETE /me/avatar`, `GET /me/identities`, `DELETE /me/identities/{provider}` |
 | `plans.php` | `GET\|POST /plans`, `GET\|PATCH\|DELETE /plans/{plan}`, `POST /plans/{plan}/archive`, members (`GET`, `POST`, `PATCH`/`DELETE /{user}`), `POST /plans/{plan}/join`, invite links (`GET\|POST /plans/{plan}/invites`, `DELETE /{invite}`, `POST /plans/{plan}/invites/sms` to text them), pending invitations (`GET /plans/{plan}/invitations`, `DELETE /{invitee}`), `GET /plans/{plan}/activity` |
 | `invites.php` | `GET /invites/{token}` — unauthenticated invite preview |
 | `messages.php` | Plan chat: `GET\|POST /plans/{plan}/messages`, `PATCH\|DELETE /{message}`, reactions `POST` / `DELETE /{reaction}` |

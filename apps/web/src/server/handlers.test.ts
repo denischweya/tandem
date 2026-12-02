@@ -33,6 +33,7 @@ const SESSION = {
     email: 'ada@example.test',
     email_verified: false,
     display_name: 'Ada Lovelace',
+    avatar_url: null,
     timezone: 'Africa/Nairobi',
     locale: 'en',
   },

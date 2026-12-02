@@ -45,8 +45,8 @@ it('lists a Plan\'s pending invitations, newest first, with display names and no
     $response = withToken($access)->getJson("/api/v1/plans/{$plan->id}/invitations")->assertOk();
 
     expect($response->json('data'))->toBe([
-        ['user_id' => $second->id, 'display_name' => 'Second', 'invited_at' => '2026-03-01T10:00:00.000+00:00'],
-        ['user_id' => $first->id, 'display_name' => 'First', 'invited_at' => '2026-02-01T10:00:00.000+00:00'],
+        ['user_id' => $second->id, 'display_name' => 'Second', 'avatar_url' => null, 'invited_at' => '2026-03-01T10:00:00.000+00:00'],
+        ['user_id' => $first->id, 'display_name' => 'First', 'avatar_url' => null, 'invited_at' => '2026-02-01T10:00:00.000+00:00'],
     ]);
     expect($response->json('meta.next_cursor'))->toBeNull();
     expect($response->getContent())->not->toContain('@');

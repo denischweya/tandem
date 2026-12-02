@@ -10,6 +10,7 @@ use App\Application\Plans\CursorPage;
 use App\Application\Plans\PageQuery;
 use App\Domain\Plans\MemberStatus;
 use App\Domain\Shared\PageCursor;
+use App\Infrastructure\Users\AvatarStorage;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +29,8 @@ use Illuminate\Support\Str;
  */
 final readonly class EloquentPeopleRepository implements PeopleRepository
 {
+    public function __construct(private AvatarStorage $avatars) {}
+
     public function listFor(string $viewerId, ?string $search, PageQuery $query): CursorPage
     {
         if (! Str::isUuid($viewerId)) {
@@ -38,9 +41,10 @@ final readonly class EloquentPeopleRepository implements PeopleRepository
             ->join('user_profiles', 'user_profiles.user_id', '=', 'other.user_id')
             ->select('other.user_id')
             ->addSelect('user_profiles.display_name')
+            ->addSelect('user_profiles.avatar_path')
             ->selectRaw('count(*) as shared_plan_count')
             ->selectRaw('max(plans.created_at) as last_planned_at')
-            ->groupBy('other.user_id', 'user_profiles.display_name')
+            ->groupBy('other.user_id', 'user_profiles.display_name', 'user_profiles.avatar_path')
             ->orderByDesc('last_planned_at')
             ->orderByDesc('other.user_id');
 
@@ -73,6 +77,7 @@ final readonly class EloquentPeopleRepository implements PeopleRepository
                 (string) $row->display_name,
                 (int) $row->shared_plan_count,
                 Carbon::parse((string) $row->last_planned_at)->toImmutable(),
+                $this->avatars->url(is_string($row->avatar_path) ? $row->avatar_path : null),
             );
         }
 

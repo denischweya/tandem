@@ -34,6 +34,7 @@ const MOCK_USER = {
   email: 'ada@example.test',
   email_verified: true,
   display_name: 'Ada Lovelace',
+  avatar_url: null,
   timezone: 'Africa/Nairobi',
   locale: 'en',
 };
