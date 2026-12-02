@@ -25,12 +25,15 @@ use App\Http\Requests\Api\V1\Plans\ListPlanActivityRequest;
 use App\Http\Requests\Api\V1\Plans\ListPlanMembersRequest;
 use App\Http\Requests\Api\V1\Plans\ListPlansRequest;
 use App\Http\Requests\Api\V1\Plans\SendMessageRequest;
+use App\Http\Requests\Api\V1\Plans\SendSmsInvitesRequest;
 use App\Http\Requests\Api\V1\Plans\UpdatePlanRequest;
 use App\Http\Requests\Api\V1\Scheduling\ConfirmSuggestionRequest;
 use App\Http\Requests\Api\V1\Scheduling\RespondToSuggestionRequest;
 use App\Http\Requests\Api\V1\Scheduling\SearchAvailabilityRequest;
 use App\Http\Requests\Api\V1\Scheduling\SyncBusyBlocksRequest;
+use App\Http\Requests\Api\V1\SetPasswordRequest;
 use App\Http\Requests\Api\V1\UpdateProfileRequest;
+use App\Http\Requests\Api\V1\UploadAvatarRequest;
 use Dedoc\Scramble\Attributes\Response as ScrambleResponseAttribute;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Routing\Route as RoutingRoute;
@@ -303,6 +306,8 @@ it('declares every error status the application itself raises', function (): voi
         ['delete', '/me/identities/{provider}', '404'],
         // OAuthIdentitiesTest: "refuses to unlink an OAuth-only account's only identity"
         ['delete', '/me/identities/{provider}', '409'],
+        // SetPasswordTest: "refuses to replace a password that is already set"
+        ['post', '/me/password', '409'],
         // GetPlanTest: "answers one byte-identical 404 for a non-member, an unknown Plan and a
         // malformed id"
         ['get', '/plans/{plan}', '404'],
@@ -458,6 +463,15 @@ it('declares every error status the application itself raises', function (): voi
         ['post', '/plans/{plan}/members', '404'],
         ['post', '/plans/{plan}/members', '409'],
         ['post', '/plans/{plan}/members', '429'],
+        // Contact invites. SendSmsInvitesTest: "refuses a plain member with 403 and a non-member
+        // with the Plan-not-found 404, texting nobody", "refuses an archived Plan and a private
+        // Plan with 409, texting nobody", and "caps one sender at thirty texts a day, refusing a
+        // request that would cross it whole" / "shares the plan-invites request budget with the
+        // other invite channels" for the two sources of its 429.
+        ['post', '/plans/{plan}/invites/sms', '403'],
+        ['post', '/plans/{plan}/invites/sms', '404'],
+        ['post', '/plans/{plan}/invites/sms', '409'],
+        ['post', '/plans/{plan}/invites/sms', '429'],
         // GroupsTest: "refuses a fifty-first group with 409" and "throttles group writes at sixty an hour"
         ['post', '/groups', '409'],
         ['post', '/groups', '429'],
@@ -739,8 +753,10 @@ it('wraps every success response in the data envelope', function (): void {
     // response, confirm) and one bodyless (cancel the event); people and groups add ten
     // enveloped and four bodyless. The verification-email resend adds two bodyless (its 202
     // and its 204). OAuth (ADR 0008) adds two enveloped (sign-in, list identities) and one
-    // bodyless (unlink). Withdrawing busy blocks adds one bodyless.
-    expect([$enveloped, $bodyless])->toBe([39, 19]);
+    // bodyless (unlink). Withdrawing busy blocks adds one bodyless. Texting invite links adds
+    // one enveloped. The profile photo adds two enveloped (upload and remove both answer with
+    // the user). Setting a first password adds one enveloped (the user).
+    expect([$enveloped, $bodyless])->toBe([43, 19]);
 });
 
 it('publishes both session expiries as date-time, not as a bare string', function (): void {
@@ -849,8 +865,14 @@ it('publishes required-versus-optional exactly as the rules state it', function 
         'UpdateGroupRequest' => UpdateGroupRequest::class,
         'AddGroupMembersRequest' => AddGroupMembersRequest::class,
         'AddPlanMembersRequest' => AddPlanMembersRequest::class,
+        // POST /plans/{plan}/invites/sms. One required list, `phone_numbers`.
+        'SendSmsInvitesRequest' => SendSmsInvitesRequest::class,
         // POST /auth/oauth/{provider} (ADR 0008). A body schema, no @query keys.
         'OAuthSignInRequest' => OAuthSignInRequest::class,
+        // POST /me/avatar. The one multipart/form-data body in the API: a single required file.
+        'UploadAvatarRequest' => UploadAvatarRequest::class,
+        // POST /me/password. One required key.
+        'SetPasswordRequest' => SetPasswordRequest::class,
     ];
 
     expect(array_keys($classes))->toEqualCanonicalizing(
@@ -1090,6 +1112,14 @@ it('publishes the IANA note on registration timezone, and no other prose anywher
         // Deliberate, client-facing: the IANA sentence again, plus when the field is used -
         // only if the sign-in creates the account.
         'components.schemas.OAuthSignInRequest.properties.timezone.description',
+        // Written by Scramble from the `max:` rule on a file ("Maximum file size: 2048
+        // kilobytes."), not by anyone's docblock. Client-facing and wanted: a binary part has
+        // no maxLength to carry the limit, so this sentence is the only place it is published.
+        'components.schemas.UploadAvatarRequest.properties.avatar.description',
+        // Deliberate, client-facing, by #[Endpoint]: which accounts this is for and that it
+        // never replaces a password are not deducible from one `password` field.
+        'paths./me/password.post.summary',
+        'paths./me/password.post.description',
     ], 'Published prose must be deliberate. Anything new here is either a client-facing '
         .'description that belongs in this list, or internal reasoning that leaked through one '
         .'of spec §5.2\'s harvest positions.');
@@ -1284,6 +1314,16 @@ it('publishes the IANA note on registration timezone, and no other prose anywher
         'paths./me/identities/{provider}.delete.responses.204.description',
         'paths./me/identities/{provider}.delete.responses.404.description',
         'paths./me/identities/{provider}.delete.responses.409.description',
+        // The profile photo routes: one inferred 200 each, plus the size-limit sentence
+        // Scramble writes on the file part, which $prose above allows by name.
+        'components.schemas.UploadAvatarRequest.properties.avatar.description',
+        'paths./me/avatar.post.responses.200.description',
+        'paths./me/avatar.delete.responses.200.description',
+        // POST /me/password's #[Endpoint] title and description, which $prose allows by name.
+        'paths./me/password.post.summary',
+        'paths./me/password.post.description',
+        'paths./me/password.post.responses.200.description',
+        'paths./me/password.post.responses.409.description',
         'paths./auth/register.post.responses.201.description',
         'paths./auth/register.post.responses.429.description',
         'paths./auth/reset-password.post.responses.204.description',
@@ -1388,6 +1428,11 @@ it('publishes the IANA note on registration timezone, and no other prose anywher
         'paths./plans/{plan}/members.post.responses.404.description',
         'paths./plans/{plan}/members.post.responses.409.description',
         'paths./plans/{plan}/members.post.responses.429.description',
+        'paths./plans/{plan}/invites/sms.post.responses.200.description',
+        'paths./plans/{plan}/invites/sms.post.responses.403.description',
+        'paths./plans/{plan}/invites/sms.post.responses.404.description',
+        'paths./plans/{plan}/invites/sms.post.responses.409.description',
+        'paths./plans/{plan}/invites/sms.post.responses.429.description',
         'paths./groups.get.responses.200.description',
         'paths./groups.post.responses.201.description',
         'paths./groups.post.responses.409.description',

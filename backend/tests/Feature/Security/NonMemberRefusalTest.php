@@ -38,7 +38,7 @@ uses(RefreshDatabase::class);
 it('accounts for every api/v1 route as Wave 1a, a Plan route, or a named exemption', function (): void {
     // Spec §8's fourteen Plan routes, plus the chat feature's six message routes (read, send,
     // edit, delete, react, unreact), plus the scheduling sub-project's five (search, list
-    // suggestions, respond, confirm, cancel the event). Sorted ascending, which is the order
+    // suggestions, respond, confirm, cancel the event), plus texting an invite link. Sorted ascending, which is the order
     // planRouteKeys() returns.
     $expected = [
         'delete /plans/{plan}',
@@ -63,6 +63,7 @@ it('accounts for every api/v1 route as Wave 1a, a Plan route, or a named exempti
         'post /plans/{plan}/archive',
         'post /plans/{plan}/availability-searches',
         'post /plans/{plan}/invites',
+        'post /plans/{plan}/invites/sms',
         'post /plans/{plan}/join',
         'post /plans/{plan}/members',
         'post /plans/{plan}/messages',
@@ -76,7 +77,7 @@ it('accounts for every api/v1 route as Wave 1a, a Plan route, or a named exempti
     // emptying of both sides cannot satisfy - the same shape as the envelope/bodyless pair
     // counter in tests/Feature/Contract/OpenApiContractTest.php.
     expect(planRouteKeys())->toBe($expected);
-    expect(planRouteKeys())->toHaveCount(28);
+    expect(planRouteKeys())->toHaveCount(29);
 
     // A payload row per route, checked here rather than discovered as a RuntimeException in
     // the middle of a loop three tests later.
@@ -132,6 +133,13 @@ it('accounts for every api/v1 route as Wave 1a, a Plan route, or a named exempti
         // Resending the caller's own verification email: names no Plan, acts only on the
         // caller. Covered by tests/Feature/Auth/ResendVerificationEmailTest.php.
         'post /auth/email/verification-notification',
+        // The caller's own profile photo: names no Plan and acts only on the caller's own
+        // user_profiles row. Covered by tests/Feature/Me/AvatarTest.php.
+        'post /me/avatar',
+        'delete /me/avatar',
+        // Setting the caller's own first password: names no Plan, acts only on the caller.
+        // Covered by tests/Feature/Me/SetPasswordTest.php.
+        'post /me/password',
     ];
 
     // ADR 0008's OAuth routes. Sign-in is a Wave 1a-shaped auth route reached before there is
@@ -175,7 +183,7 @@ it('declares no route pattern on any Plan route', function (): void {
         $checked++;
     }
 
-    expect($checked)->toBe(28);
+    expect($checked)->toBe(29);
 });
 
 it('answers 404 with the one Plan-not-found body on every Plan route a non-member can reach', function (): void {
@@ -219,9 +227,9 @@ it('answers 404 with the one Plan-not-found body on every Plan route a non-membe
         $checked++;
     }
 
-    // Twenty-eight Plan routes, minus `get /plans` and `post /plans` (no {plan} to be a
-    // non-member of) and minus `post /plans/{plan}/join` (the exemption above) = twenty-five.
-    expect($checked)->toBe(25);
+    // Twenty-nine Plan routes, minus `get /plans` and `post /plans` (no {plan} to be a
+    // non-member of) and minus `post /plans/{plan}/join` (the exemption above) = twenty-six.
+    expect($checked)->toBe(26);
 });
 
 it('answers 200, 201 or 204 on the same routes for the Plan owner', function (): void {
@@ -275,5 +283,5 @@ it('answers 200, 201 or 204 on the same routes for the Plan owner', function ():
         $checked++;
     }
 
-    expect($checked)->toBe(25);
+    expect($checked)->toBe(26);
 });

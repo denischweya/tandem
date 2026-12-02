@@ -18,7 +18,12 @@ export {
   ResetPasswordSchema,
   ResendVerificationStatusSchema,
 } from './validation/auth';
-export { UpdateProfileSchema } from './validation/users';
+export {
+  UpdateProfileSchema,
+  SetPasswordSchema,
+  AVATAR_UPLOAD_FIELD,
+  AVATAR_UPLOAD_LIMITS,
+} from './validation/users';
 export { UserSchema, SessionSchema } from './validation/session';
 export {
   PlanResourceSchema,
@@ -35,6 +40,9 @@ export {
   ChangeMemberRoleRequestSchema,
   InvitePlanMemberRequestSchema,
   JoinPlanRequestSchema,
+  E164_PHONE_NUMBER,
+  SendSmsInvitesRequestSchema,
+  SmsInvitesResourceSchema,
   ErrorMessageSchema,
   ValidationErrorSchema,
   ErrorEnvelopeSchema,

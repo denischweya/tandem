@@ -161,7 +161,7 @@ export function assertLinkTargetsThisApp(link: string, baseURL: string): void {
     throw new Error(
       `The API mailed a link to ${actual} but this suite drives ${expected}.\n` +
         `Set APP_WEB_URL=${expected} in tandem-api/.env and restart 'make api' ` +
-        `(config/app.php's web_url defaults to http://localhost:3000). ` +
+        `(config/app.php's web_url is APP_WEB_URL, or APP_URL when that is unset). ` +
         `See docs/local-e2e-runbook.md step 2.`,
     );
   }

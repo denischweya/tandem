@@ -25,7 +25,9 @@ const USER = {
   id: '0199e2a0-7b1c-7000-8000-000000000001',
   email: 'ada@example.test',
   email_verified: true,
+  has_password: true,
   display_name: 'Ada Lovelace',
+  avatar_url: null,
   timezone: 'Africa/Nairobi',
   locale: 'en',
 };

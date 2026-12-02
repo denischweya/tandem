@@ -71,14 +71,16 @@ To reach the API from a phone or simulator running `tandem-mobile`, `make api` a
 | Variable | Default | Notes |
 |---|---|---|
 | `APP_URL` | `http://localhost:8000` | |
-| `APP_WEB_URL` | `http://localhost:3000` | Origin used for links in emails (verify, reset, invites). Set to `http://localhost:3100` when running `apps/web`'s live Playwright suite. |
+| `APP_WEB_URL` | `http://localhost:3000` | Origin used for links in emails (verify, reset, invites): the web app, not this API. In production it must be the web app's public `https://` origin; unset, it falls back to `APP_URL`. Set to `http://localhost:3100` when running `apps/web`'s live Playwright suite. |
 | `DB_*` | `pgsql`, `127.0.0.1:5432`, `tandem`/`tandem`/`tandem` | Matches `docker-compose.yml`. |
 | `REDIS_CLIENT` | `predis` | phpredis is not installed. Cache, session and queue use Redis. |
 | `MAIL_HOST` / `MAIL_PORT` | `127.0.0.1` / `1025` | Mailpit. |
 | `BREVO_API_KEY` | empty | Production only: with `MAIL_MAILER=brevo`, mail goes through Brevo's API. `MAIL_FROM_ADDRESS` must be a sender verified in Brevo. |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_MESSAGING_SERVICE_SID` or `TWILIO_FROM` | empty | Texted plan invites (`POST /plans/{plan}/invites/sms`). Empty: nothing is sent and each message is written to the log (the body too when `APP_DEBUG=true`). `SMS_DRIVER=twilio\|log` forces one. |
 | `GOOGLE_OAUTH_{IOS,ANDROID,WEB}_CLIENT_ID` | empty | Sign in with Google (ADR 0008). Empty disables the provider. |
 | `APPLE_OAUTH_BUNDLE_ID`, `APPLE_OAUTH_SERVICES_ID` | empty | Sign in with Apple. Empty disables it. |
 | `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | empty | Optional; enables Apple token revocation on unlink / account deletion. |
+| `AVATAR_DISK` | `public` | Filesystem disk for profile photos (`config/avatars.php`); it must serve files publicly. `public` needs `artisan storage:link` once. Production can use `s3` with the `AWS_*` variables, which also needs the `league/flysystem-aws-s3-v3` package (not installed). |
 
 ---
 
@@ -155,6 +157,12 @@ into `App\Application`; every file declares `strict_types`.
   `POST /auth/verify-email` and `POST /auth/email/verification-notification` still work;
   clients show `email_verified` from `GET /me` as a non-blocking reminder.
   `tests/Feature/Plans/VerifiedGateTest.php` fails if a route gains the `verified` middleware.
+- Registration needs an email and a name; `password` is optional. `POST /auth/register` returns
+  a session (the same shape as login), so an account registered without a password is signed
+  in on the device that created it. `has_password` on the user says whether one is set, and
+  `POST /me/password` sets the first one - it refuses (409 `password_already_set`) to replace
+  an existing password. Forgot-password works for an account with no password too, and
+  sign-in to such an account answers the same 401 as a wrong password.
 
 ### Routes
 
@@ -164,8 +172,8 @@ regardless of `Accept` (`ForceJsonResponses`).
 | File | Endpoints |
 |---|---|
 | `auth.php` | `POST /auth/{register,login,verify-email,refresh,logout,forgot-password,reset-password}`, `POST /auth/email/verification-notification`, `POST /auth/oauth/{provider}` |
-| `me.php` | `GET\|PATCH\|DELETE /me`, `GET /me/identities`, `DELETE /me/identities/{provider}` |
-| `plans.php` | `GET\|POST /plans`, `GET\|PATCH\|DELETE /plans/{plan}`, `POST /plans/{plan}/archive`, members (`GET`, `POST`, `PATCH`/`DELETE /{user}`), `POST /plans/{plan}/join`, invite links (`GET\|POST /plans/{plan}/invites`, `DELETE /{invite}`), pending invitations (`GET /plans/{plan}/invitations`, `DELETE /{invitee}`), `GET /plans/{plan}/activity` |
+| `me.php` | `GET\|PATCH\|DELETE /me`, `POST\|DELETE /me/avatar`, `POST /me/password`, `GET /me/identities`, `DELETE /me/identities/{provider}` |
+| `plans.php` | `GET\|POST /plans`, `GET\|PATCH\|DELETE /plans/{plan}`, `POST /plans/{plan}/archive`, members (`GET`, `POST`, `PATCH`/`DELETE /{user}`), `POST /plans/{plan}/join`, invite links (`GET\|POST /plans/{plan}/invites`, `DELETE /{invite}`, `POST /plans/{plan}/invites/sms` to text them), pending invitations (`GET /plans/{plan}/invitations`, `DELETE /{invitee}`), `GET /plans/{plan}/activity` |
 | `invites.php` | `GET /invites/{token}` — unauthenticated invite preview |
 | `messages.php` | Plan chat: `GET\|POST /plans/{plan}/messages`, `PATCH\|DELETE /{message}`, reactions `POST` / `DELETE /{reaction}` |
 | `scheduling.php` | `GET\|PUT\|DELETE /me/busy-blocks`, `POST /plans/{plan}/availability-searches`, `GET /plans/{plan}/suggestions`, `PUT .../suggestions/{suggestion}/response`, `POST .../suggestions/{suggestion}/confirm`, `DELETE /plans/{plan}/event` |
@@ -175,6 +183,13 @@ regardless of `Accept` (`ForceJsonResponses`).
 `routes/web.php` is intentionally empty. Behaviour a schema cannot express is written up in
 `docs/people-groups-api.md` and `docs/scheduling-api.md`. Named rate limiters are defined in
 `AppServiceProvider`.
+
+`POST /plans/{plan}/invites/sms` takes up to ten E.164 `phone_numbers`, mints an ordinary
+single-use member invite for each and texts its link through `SmsSender` (Twilio, or the log
+driver). It stores no phone number: the send happens inside the request rather than through
+the outbox, an invite is rolled back if its text is refused, and the per-message limits
+(`SmsInviteRateLimiter`: 30 a day per sender, 60 per Plan, one per number per Plan, three per
+number overall) key the cache on a hash of the number.
 
 ### Data
 

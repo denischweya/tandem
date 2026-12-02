@@ -64,7 +64,7 @@ uses(RefreshDatabase::class);
  * what it is for. tests/Feature/RateLimit/LimiterKeyHygieneTest.php is the gate on that
  * distinction.
  */
-it('throttles exactly fourteen routes, and every limiter they name is registered', function (): void {
+it('throttles exactly fifteen routes, and every limiter they name is registered', function (): void {
     $router = app('router');
 
     // Route::getRoutes() returns the RouteCollection; the collection's own getRoutes() returns
@@ -150,6 +150,9 @@ it('throttles exactly fourteen routes, and every limiter they name is registered
     // decision): groups-write on the two Group inserts, and plan-invites reused on
     // POST /plans/{plan}/members because a direct add is an invitation.
     //
+    // Contact invites add one: POST /plans/{plan}/invites/sms reuses plan-invites, because a
+    // texted invite link is an invite; its per-message caps are SmsInviteRateLimiter's.
+    //
     // AN ELEVENTH ROW HERE IS NOT A TEST FAILURE TO BE FIXED BY EDITING THIS LIST. It means a rate
     // limit landed without a §13 decision; amend §13 first, then this literal.
     expect($throttled)->toBe([
@@ -162,12 +165,13 @@ it('throttles exactly fourteen routes, and every limiter they name is registered
         ['me.busy-blocks.destroy', 'api/v1/me/busy-blocks', 'busy-blocks-sync'],
         ['me.busy-blocks.update', 'api/v1/me/busy-blocks', 'busy-blocks-sync'],
         ['plans.availability-searches.store', 'api/v1/plans/{plan}/availability-searches', 'availability-search'],
+        ['plans.invites.sms.store', 'api/v1/plans/{plan}/invites/sms', 'plan-invites'],
         ['plans.invites.store', 'api/v1/plans/{plan}/invites', 'plan-invites'],
         ['plans.members.store', 'api/v1/plans/{plan}/members', 'plan-invites'],
         ['plans.messages.reactions.store', 'api/v1/plans/{plan}/messages/{message}/reactions', 'chat-react'],
         ['plans.messages.store', 'api/v1/plans/{plan}/messages', 'chat-send'],
         ['plans.store', 'api/v1/plans', 'plans-create'],
-    ], 'spec §8.2 and §13: fourteen throttled routes in the whole API - seven from Waves 1a/2 and chat, the scheduling sub-project\'s busy-block sync, withdrawal (sharing the sync\'s limiter) and availability search, the people-and-groups wave\'s three, and the launch-readiness verification-email resend');
+    ], 'spec §8.2 and §13: fifteen throttled routes in the whole API - seven from Waves 1a/2 and chat, the scheduling sub-project\'s busy-block sync, withdrawal (sharing the sync\'s limiter) and availability search, the people-and-groups wave\'s three, the launch-readiness verification-email resend, and texted invite links');
 
     // A route may name a limiter nobody registered. Laravel's answer is
     // MissingRateLimiterException - "Rate limiter [<name>] is not defined." from

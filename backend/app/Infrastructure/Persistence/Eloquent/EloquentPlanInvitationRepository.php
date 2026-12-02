@@ -13,6 +13,7 @@ use App\Application\Plans\PlanInvitationView;
 use App\Domain\Plans\MemberStatus;
 use App\Domain\Plans\PlanStatus;
 use App\Domain\Shared\PageCursor;
+use App\Infrastructure\Users\AvatarStorage;
 use App\Models\PlanMember;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -20,6 +21,8 @@ use Illuminate\Support\Str;
 
 final readonly class EloquentPlanInvitationRepository implements PlanInvitationRepository
 {
+    public function __construct(private AvatarStorage $avatars) {}
+
     public function findInvitation(string $planId, string $userId, bool $forUpdate = false): PlanMember
     {
         if (! Str::isUuid($planId) || $planId !== strtolower($planId) || ! Str::isUuid($userId) || $userId !== strtolower($userId)) {
@@ -94,6 +97,7 @@ final readonly class EloquentPlanInvitationRepository implements PlanInvitationR
         $builder = PlanMember::query()
             ->select('plan_members.id', 'plan_members.user_id', 'plan_members.updated_at')
             ->addSelect('profiles.display_name as invitee_display_name')
+            ->addSelect('profiles.avatar_path as invitee_avatar_path')
             ->join('users', 'users.id', '=', 'plan_members.user_id')
             ->leftJoin('user_profiles as profiles', 'profiles.user_id', '=', 'plan_members.user_id')
             ->whereNull('users.deleted_at')
@@ -106,6 +110,7 @@ final readonly class EloquentPlanInvitationRepository implements PlanInvitationR
             $row->user_id,
             (string) $row->getAttribute('invitee_display_name'),
             Carbon::instance($row->updated_at)->toImmutable(),
+            $this->avatars->url(is_string($row->getAttribute('invitee_avatar_path')) ? $row->getAttribute('invitee_avatar_path') : null),
         ));
     }
 

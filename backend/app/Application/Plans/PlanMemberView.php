@@ -40,6 +40,8 @@ final readonly class PlanMemberView
         public MemberRole $role,
         public MemberStatus $status,
         public Carbon $joinedAt,
+        /** Where the user's profile photo can be loaded from; null when they have none. */
+        public ?string $avatarUrl = null,
     ) {}
 
     /**
@@ -48,7 +50,7 @@ final readonly class PlanMemberView
      * PlanMemberResourceTest and by any future single-member read; listActiveMembers() builds
      * its views directly from its joined row and never calls this.
      */
-    public static function fromMember(PlanMember $member, string $displayName): self
+    public static function fromMember(PlanMember $member, string $displayName, ?string $avatarUrl = null): self
     {
         if ($member->joined_at === null) {
             // D-R8 / baseline S-37: status = 'active' => joined_at IS NOT NULL is an
@@ -81,6 +83,7 @@ final readonly class PlanMemberView
             role: MemberRole::from($member->role),
             status: MemberStatus::from($member->status),
             joinedAt: $member->joined_at,
+            avatarUrl: $avatarUrl,
         );
     }
 }

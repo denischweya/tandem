@@ -12,6 +12,7 @@ use App\Application\Plans\PlanMemberView;
 use App\Domain\Plans\MemberRole;
 use App\Domain\Plans\MemberStatus;
 use App\Domain\Shared\PageCursor;
+use App\Infrastructure\Users\AvatarStorage;
 use App\Models\PlanMember;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
@@ -24,6 +25,8 @@ use RuntimeException;
  */
 final readonly class EloquentPlanMemberRepository implements PlanMemberRepository
 {
+    public function __construct(private AvatarStorage $avatars) {}
+
     public function findActiveMember(string $planId, string $userId): PlanMember
     {
         $member = $this->activeMemberQuery($planId, $userId)?->first();
@@ -90,6 +93,7 @@ final readonly class EloquentPlanMemberRepository implements PlanMemberRepositor
         $row = PlanMember::query()
             ->select('plan_members.*')
             ->addSelect('user_profiles.display_name as display_name')
+            ->addSelect('user_profiles.avatar_path as avatar_path')
             ->leftJoin('user_profiles', 'user_profiles.user_id', '=', 'plan_members.user_id')
             ->where('plan_members.plan_id', $planId)
             ->where('plan_members.user_id', $userId)
@@ -142,7 +146,7 @@ final readonly class EloquentPlanMemberRepository implements PlanMemberRepositor
         // single-member read as its intended caller, and listActiveMembers()'s MemberRole::from()
         // ruling - loud over silently dropping a member - reaches this method through it rather
         // than being restated differently one method away.
-        return PlanMemberView::fromMember($row, $displayName);
+        return PlanMemberView::fromMember($row, $displayName, $this->avatarUrl($row));
     }
 
     public function findMembership(string $planId, string $userId): ?PlanMember
@@ -170,6 +174,7 @@ final readonly class EloquentPlanMemberRepository implements PlanMemberRepositor
             // join rather than an inner one so that a member with no user_profiles row is
             // reported loudly below instead of disappearing from the list.
             ->addSelect('user_profiles.display_name as display_name')
+            ->addSelect('user_profiles.avatar_path as avatar_path')
             ->leftJoin('user_profiles', 'user_profiles.user_id', '=', 'plan_members.user_id')
             ->where('plan_members.plan_id', $planId)
             // §8.1: active rows only. left and removed rows persist for ever (§3.5) and a list
@@ -305,6 +310,7 @@ final readonly class EloquentPlanMemberRepository implements PlanMemberRepositor
                 MemberRole::from($row->role),
                 MemberStatus::Active,
                 $joinedAt,
+                $this->avatarUrl($row),
             );
         }
 
@@ -339,6 +345,13 @@ final readonly class EloquentPlanMemberRepository implements PlanMemberRepositor
     }
 
     /** §6.2 caps a page at 100; the repository is what would issue the unbounded query. */
+    private function avatarUrl(PlanMember $row): ?string
+    {
+        $path = $row->getAttribute('avatar_path');
+
+        return $this->avatars->url(is_string($path) ? $path : null);
+    }
+
     private static function pageSize(int $limit): int
     {
         return max(1, min(PageQuery::MAX_LIMIT, $limit));

@@ -57,6 +57,7 @@ it('gates no route on email verification, read off the route table', function ()
         'plans.members.update' => true,
         'plans.members.destroy' => true,
         'plans.invites.store' => true,
+        'plans.invites.sms.store' => true,
         'plans.members.store' => true,
         'plans.invites.index' => true,
         'plans.invites.destroy' => true,

@@ -40,12 +40,13 @@ make migrate
 
 ## 2. Point the API's emails at THIS app — required, and silent if you skip it
 
-`tandem-api/config/app.php` reads `web_url` from `APP_WEB_URL` and **defaults to
-`http://localhost:3000`**, while Playwright serves this app on **:3100**
+`tandem-api/config/app.php` reads `web_url` from `APP_WEB_URL` (`.env.example` sets
+`http://localhost:3000`; unset, it **falls back to `APP_URL`**, the API itself), while
+Playwright serves this app on **:3100**
 (`playwright.config.ts`). Every emailed link — verification, password reset, plan invite — is
 built from that value by `EmailVerificationLink::for()` and `AppServiceProvider`'s outbox
-handlers. With it unset, the suite follows a link to a port nothing is listening on, or worse,
-drives whatever `next dev` someone left running on :3000.
+handlers. With it wrong, the suite follows a link to a port that serves no such page, or
+worse, drives whatever `next dev` someone left running on :3000.
 
 ```bash
 # in tandem-api/.env  (gitignored local config — not a code change to tandem-api)

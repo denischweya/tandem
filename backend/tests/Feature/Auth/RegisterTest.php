@@ -6,6 +6,7 @@ use App\Application\Auth\Register;
 use App\Domain\Shared\TimeZoneId;
 use App\Domain\Users\DisplayName;
 use App\Domain\Users\Email;
+use App\Infrastructure\Auth\UnusablePasswordHash;
 use App\Infrastructure\Notifications\Mail\VerifyEmailMail;
 use App\Infrastructure\Outbox\OutboxDispatcher;
 use App\Models\OutboxEvent;
@@ -15,6 +16,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 
 use function Pest\Laravel\postJson;
+use function Pest\Laravel\withToken;
 
 uses(RefreshDatabase::class);
 
@@ -29,14 +31,18 @@ beforeEach(function (): void {
     Mail::fake();
 });
 
-it('creates a user and a profile and returns the public shape', function (): void {
+it('creates a user and a profile and returns a session for the new account', function (): void {
     postJson('/api/v1/auth/register', validRegistration())
         ->assertCreated()
-        ->assertJsonPath('data.email', 'ada@example.test')
-        ->assertJsonPath('data.display_name', 'Ada Lovelace')
-        ->assertJsonPath('data.timezone', 'Europe/London')
-        ->assertJsonPath('data.email_verified', false)
-        ->assertJsonStructure(['data' => ['id', 'email', 'email_verified', 'display_name', 'timezone', 'locale']]);
+        ->assertJsonPath('data.user.email', 'ada@example.test')
+        ->assertJsonPath('data.user.display_name', 'Ada Lovelace')
+        ->assertJsonPath('data.user.timezone', 'Europe/London')
+        ->assertJsonPath('data.user.email_verified', false)
+        ->assertJsonPath('data.user.has_password', true)
+        ->assertJsonStructure(['data' => [
+            'access_token', 'access_token_expires_at', 'refresh_token', 'refresh_token_expires_at',
+            'user' => ['id', 'email', 'email_verified', 'has_password', 'display_name', 'timezone', 'locale'],
+        ]]);
 
     $user = User::sole();
 
@@ -44,13 +50,91 @@ it('creates a user and a profile and returns the public shape', function (): voi
     expect($user->email_verified_at)->toBeNull();
 });
 
-it('never returns a token from registration', function (): void {
-    $body = postJson('/api/v1/auth/register', validRegistration())->json();
+// Registration used to return no token ("exactly one code path mints a session"). It still
+// mints through that one path - IssueSession, the one login and OAuth sign-in use - and it
+// has to return what that produces: an account registered without a password has nothing to
+// call POST /auth/login with.
+it('returns a working session, issued through the same path as sign-in', function (): void {
+    $data = postJson('/api/v1/auth/register', validRegistration([
+        'install_id' => 'install-1',
+        'platform' => 'ios',
+    ]))->assertCreated()->json('data');
 
-    // Registration deliberately does not mint a session: exactly one code path does, and
-    // every issuance security test lives there. See the task note.
-    expect(json_encode($body))->not->toContain('access_token');
-    expect(json_encode($body))->not->toContain('refresh_token');
+    withToken($data['access_token'])->getJson('/api/v1/me')
+        ->assertOk()
+        ->assertJsonPath('data.email', 'ada@example.test');
+
+    postJson('/api/v1/auth/refresh', ['refresh_token' => $data['refresh_token']])->assertOk();
+
+    $user = User::sole();
+    expect($user->devices()->sole()->install_id)->toBe('install-1');
+    expect($user->devices()->sole()->platform)->toBe('ios');
+});
+
+it('registers with an email and a name only, leaving the account without a password', function (): void {
+    $payload = validRegistration();
+    unset($payload['password']);
+
+    $data = postJson('/api/v1/auth/register', $payload)
+        ->assertCreated()
+        ->assertJsonPath('data.user.has_password', false)
+        ->json('data');
+
+    $user = User::sole();
+    expect(UnusablePasswordHash::isUnusable($user->password_hash))->toBeTrue();
+
+    // The session works without one, and the verification email is still queued.
+    withToken($data['access_token'])->getJson('/api/v1/me')
+        ->assertOk()
+        ->assertJsonPath('data.has_password', false);
+    expect(OutboxEvent::sole()->event_type)->toBe('user.registered');
+});
+
+it('refuses sign-in to a passwordless account with the same answer as a wrong password', function (string $attempt): void {
+    $payload = validRegistration();
+    unset($payload['password']);
+    postJson('/api/v1/auth/register', $payload)->assertCreated();
+
+    $passwordless = postJson('/api/v1/auth/login', ['email' => 'ada@example.test', 'password' => $attempt]);
+    $unknown = postJson('/api/v1/auth/login', ['email' => 'nobody@example.test', 'password' => $attempt]);
+
+    // Nothing in the status or the body says "this account exists but has no password".
+    $passwordless->assertStatus(401);
+    expect($passwordless->content())->toBe($unknown->content());
+})->with([
+    'an ordinary guess' => 'correct horse battery staple',
+    'the unusable hash itself' => fn (): string => UnusablePasswordHash::value(),
+]);
+
+it('lets a passwordless account set its password through forgot-password', function (): void {
+    $payload = validRegistration();
+    unset($payload['password']);
+    postJson('/api/v1/auth/register', $payload)->assertCreated();
+    $user = User::sole();
+
+    $token = requestReset($user);
+
+    postJson('/api/v1/auth/reset-password', [
+        'token' => $token,
+        'email' => 'ada@example.test',
+        'password' => 'a brand new password',
+    ])->assertNoContent();
+
+    postJson('/api/v1/auth/login', ['email' => 'ada@example.test', 'password' => 'a brand new password'])
+        ->assertOk()
+        ->assertJsonPath('data.user.has_password', true);
+});
+
+it('refuses an empty password rather than treating it as none', function (): void {
+    postJson('/api/v1/auth/register', validRegistration(['password' => '']))
+        ->assertStatus(422)
+        ->assertJsonValidationErrorFor('password');
+
+    postJson('/api/v1/auth/register', validRegistration(['password' => 'short']))
+        ->assertStatus(422)
+        ->assertJsonValidationErrorFor('password');
+
+    expect(User::count())->toBe(0);
 });
 
 it('stores the password only as a bcrypt hash', function (): void {
@@ -216,7 +300,7 @@ it('still treats locale as optional, and defaults it when omitted', function ():
 
     postJson('/api/v1/auth/register', $payload)
         ->assertCreated()
-        ->assertJsonPath('data.locale', 'en');
+        ->assertJsonPath('data.user.locale', 'en');
 });
 
 it('accepts an address with leading or trailing whitespace, as TrimStrings leaves it', function (): void {
@@ -228,7 +312,7 @@ it('accepts an address with leading or trailing whitespace, as TrimStrings leave
     // either client.
     postJson('/api/v1/auth/register', validRegistration(['email' => '  Ada@Example.test  ']))
         ->assertCreated()
-        ->assertJsonPath('data.email', 'ada@example.test');
+        ->assertJsonPath('data.user.email', 'ada@example.test');
 
     expect(User::query()->where('email', 'ada@example.test')->exists())->toBeTrue();
 });

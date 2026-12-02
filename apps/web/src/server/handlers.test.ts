@@ -32,7 +32,9 @@ const SESSION = {
     id: '0199e2a0-7b1c-7000-8000-000000000001',
     email: 'ada@example.test',
     email_verified: false,
+    has_password: true,
     display_name: 'Ada Lovelace',
+    avatar_url: null,
     timezone: 'Africa/Nairobi',
     locale: 'en',
   },
@@ -225,13 +227,11 @@ describe('loginHandler', () => {
 });
 
 describe('registerHandler', () => {
-  it('registers then logs in, because register returns no tokens', async () => {
-    // POST /auth/register answers 201 with a UserResource and NO TOKENS. Confirmed in
-    // openapi.json. So "create an account and be signed in" is two API calls, and this
-    // handler owns the sequencing.
-    callApi
-      .mockResolvedValueOnce({ kind: 'ok', status: 201, json: { data: SESSION.user } })
-      .mockResolvedValueOnce({ kind: 'ok', status: 200, json: { data: SESSION } });
+  it('registers in one call and sets both cookies from the session register returns', async () => {
+    // POST /auth/register answers 201 with a SessionResource - confirmed in openapi.json - so
+    // there is no follow-up login, and nothing to fail between "account created" and
+    // "signed in".
+    callApi.mockResolvedValueOnce({ kind: 'ok', status: 201, json: { data: SESSION } });
 
     const response = await registerHandler(
       post('/api/auth/register', {
@@ -242,22 +242,20 @@ describe('registerHandler', () => {
       }),
     );
 
-    expect(callApi).toHaveBeenCalledTimes(2);
+    expect(callApi).toHaveBeenCalledTimes(1);
     expect(callApi.mock.calls[0]?.[0]).toBe('/auth/register');
-    expect(callApi.mock.calls[1]?.[0]).toBe('/auth/login');
+    expect(callApi.mock.calls[0]?.[1]).toMatchObject({
+      body: { email: 'ada@example.test', password: 'hunter2hunter2', platform: 'web' },
+    });
     expect(response.status).toBe(201);
     expect(response.headers.getSetCookie()).toHaveLength(2);
+    expect(await response.json()).toEqual({ user: SESSION.user });
   });
 
-  it('reports registeredNotSignedIn when the follow-up login fails, rather than a dead end', async () => {
-    callApi
-      .mockResolvedValueOnce({ kind: 'ok', status: 201, json: { data: SESSION.user } })
-      .mockResolvedValueOnce({
-        kind: 'error',
-        status: 429,
-        envelope: { message: 'Too Many Attempts.' },
-        retryAfterSeconds: 60,
-      });
+  it('answers 502 with no cookies when the register response is not a session', async () => {
+    // The pre-session contract: a bare user. An API that still answers this way has not been
+    // deployed alongside this app, and guessing at a sign-in would be worse than saying so.
+    callApi.mockResolvedValueOnce({ kind: 'ok', status: 201, json: { data: SESSION.user } });
 
     const response = await registerHandler(
       post('/api/auth/register', {
@@ -268,16 +266,11 @@ describe('registerHandler', () => {
       }),
     );
 
-    expect(response.status).toBe(201);
+    expect(response.status).toBe(502);
     expect(response.headers.getSetCookie()).toEqual([]);
-    expect(await response.json()).toEqual({
-      user: SESSION.user,
-      signedIn: false,
-      email: 'ada@example.test',
-    });
   });
 
-  it('does not call login when register fails', async () => {
+  it('relays a register failure and sets no cookies', async () => {
     callApi.mockResolvedValueOnce({
       kind: 'error',
       status: 422,
@@ -1041,10 +1034,7 @@ describe('no handler ever puts a token in a success body (§91), not just loginH
         post('/api/auth/login', { email: 'ada@example.test', password: 'hunter2hunter2' }),
     },
     registerHandler: {
-      mock: () =>
-        callApi
-          .mockResolvedValueOnce({ kind: 'ok', status: 201, json: { data: SESSION.user } })
-          .mockResolvedValueOnce({ kind: 'ok', status: 200, json: { data: SESSION } }),
+      mock: () => callApi.mockResolvedValue({ kind: 'ok', status: 201, json: { data: SESSION } }),
       request: () =>
         post('/api/auth/register', {
           email: 'ada@example.test',

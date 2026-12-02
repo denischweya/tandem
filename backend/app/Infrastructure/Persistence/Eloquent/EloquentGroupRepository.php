@@ -11,6 +11,7 @@ use App\Application\Groups\GroupView;
 use App\Application\Plans\CursorPage;
 use App\Application\Plans\PageQuery;
 use App\Domain\Shared\PageCursor;
+use App\Infrastructure\Users\AvatarStorage;
 use App\Models\Group;
 use App\Models\GroupMember;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,6 +20,8 @@ use Illuminate\Support\Str;
 
 final readonly class EloquentGroupRepository implements GroupRepository
 {
+    public function __construct(private AvatarStorage $avatars) {}
+
     public function findOwnedBy(string $groupId, string $ownerId, bool $forUpdate = false): Group
     {
         // Shape and canonical case before any query - PlanRepository::findVisibleTo()'s two
@@ -137,6 +140,7 @@ final readonly class EloquentGroupRepository implements GroupRepository
         $rows = GroupMember::query()
             ->select('group_members.group_id', 'group_members.user_id', 'group_members.created_at')
             ->addSelect('user_profiles.display_name as display_name')
+            ->addSelect('user_profiles.avatar_path as avatar_path')
             ->join('users', 'users.id', '=', 'group_members.user_id')
             ->join('user_profiles', 'user_profiles.user_id', '=', 'group_members.user_id')
             ->whereIn('group_members.group_id', $groupIds)
@@ -153,6 +157,7 @@ final readonly class EloquentGroupRepository implements GroupRepository
                 $row->user_id,
                 (string) $row->getAttribute('display_name'),
                 Carbon::instance($row->created_at)->toImmutable(),
+                $this->avatars->url(is_string($row->getAttribute('avatar_path')) ? $row->getAttribute('avatar_path') : null),
             );
         }
 

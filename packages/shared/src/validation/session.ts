@@ -13,6 +13,8 @@ import type { Expect, WireEquivalent } from './assignability';
  *   POST  /auth/register     201 …['content']['application/json']['data'] -> UserResource
  *   GET   /me                200 …                                       -> UserResource
  *   PATCH /me                200 …                                       -> UserResource
+ *   POST  /me/avatar         200 …                                       -> UserResource
+ *   DELETE /me/avatar        200 …                                       -> UserResource
  *   POST  /auth/verify-email 200 …                                       -> UserResource
  *   POST  /auth/login        200 …                                       -> SessionResource
  *   POST  /auth/refresh      200 …                                       -> SessionResource
@@ -52,6 +54,11 @@ import type { Expect, WireEquivalent } from './assignability';
  * would lock a real user out of their own session payload to no benefit - the address was
  * already validated on the way in.
  *
+ * `avatar_url` is where the user's profile photo can be loaded from, or null when they have
+ * none. Nullable and NOT optional: the key is always present. It is a plain string rather than
+ * `z.url()` because the local/public disk can publish a path-only URL, and a response parser
+ * must never be stricter than what the server legitimately sends. A new upload gets a new URL.
+ *
  * `email_verified` is a boolean rather than a timestamp because the API sends when-verified
  * to nobody; see UserResource for that reasoning.
  */
@@ -59,28 +66,42 @@ export const UserSchema = z.object({
   id: z.uuid(),
   email: z.string(),
   email_verified: z.boolean(),
+  // False until a password has been set: an account registered with an email and a name
+  // only, or created through Google or Apple.
+  has_password: z.boolean(),
   display_name: z.string(),
+  avatar_url: z.string().nullable(),
   timezone: z.string(),
   locale: z.string(),
 });
 
-type RegisterResponseUser =
-  paths['/auth/register']['post']['responses'][201]['content']['application/json']['data'];
+type SetPasswordResponseUser =
+  paths['/me/password']['post']['responses'][200]['content']['application/json']['data'];
 type MeShowResponseUser =
   paths['/me']['get']['responses'][200]['content']['application/json']['data'];
 type MeUpdateResponseUser =
   paths['/me']['patch']['responses'][200]['content']['application/json']['data'];
+type AvatarUploadResponseUser =
+  paths['/me/avatar']['post']['responses'][200]['content']['application/json']['data'];
+type AvatarRemoveResponseUser =
+  paths['/me/avatar']['delete']['responses'][200]['content']['application/json']['data'];
 type VerifyEmailResponseUser =
   paths['/auth/verify-email']['post']['responses'][200]['content']['application/json']['data'];
 
-export type _UserAcceptsRegisterResponse = Expect<
-  WireEquivalent<RegisterResponseUser, z.input<typeof UserSchema>>
+export type _UserAcceptsSetPasswordResponse = Expect<
+  WireEquivalent<SetPasswordResponseUser, z.input<typeof UserSchema>>
 >;
 export type _UserAcceptsMeShowResponse = Expect<
   WireEquivalent<MeShowResponseUser, z.input<typeof UserSchema>>
 >;
 export type _UserAcceptsMeUpdateResponse = Expect<
   WireEquivalent<MeUpdateResponseUser, z.input<typeof UserSchema>>
+>;
+export type _UserAcceptsAvatarUploadResponse = Expect<
+  WireEquivalent<AvatarUploadResponseUser, z.input<typeof UserSchema>>
+>;
+export type _UserAcceptsAvatarRemoveResponse = Expect<
+  WireEquivalent<AvatarRemoveResponseUser, z.input<typeof UserSchema>>
 >;
 export type _UserAcceptsVerifyEmailResponse = Expect<
   WireEquivalent<VerifyEmailResponseUser, z.input<typeof UserSchema>>
@@ -109,11 +130,18 @@ export const SessionSchema = z.object({
 
 type LoginResponseSession =
   paths['/auth/login']['post']['responses'][200]['content']['application/json']['data'];
+// Registration answers with a session, not a bare user: an account registered without a
+// password has nothing to call POST /auth/login with.
+type RegisterResponseSession =
+  paths['/auth/register']['post']['responses'][201]['content']['application/json']['data'];
 type RefreshResponseSession =
   paths['/auth/refresh']['post']['responses'][200]['content']['application/json']['data'];
 
 export type _SessionAcceptsLoginResponse = Expect<
   WireEquivalent<LoginResponseSession, z.input<typeof SessionSchema>>
+>;
+export type _SessionAcceptsRegisterResponse = Expect<
+  WireEquivalent<RegisterResponseSession, z.input<typeof SessionSchema>>
 >;
 export type _SessionAcceptsRefreshResponse = Expect<
   WireEquivalent<RefreshResponseSession, z.input<typeof SessionSchema>>

@@ -79,6 +79,13 @@ final class RegisterRequest extends FormRequest
      * rule and accepted `""`, which no client could then send. The published schema does not
      * move: `required` adds no minLength.
      *
+     * `password` is `sometimes`: sign-up asks for an email and a name, and the password is set
+     * afterwards (POST /me/password with the session registration returns, or forgot-password).
+     * A client that does send one gets the same length rule as before, and - `required`
+     * alongside `sometimes`, as for `locale` - an empty one is a 422, never "no password".
+     * `install_id` and `platform` are LoginRequest's, for the same reason they are there:
+     * registration now returns a session, and a session remembers its device.
+     *
      * @return array<string, mixed>
      */
     public function rules(): array
@@ -86,11 +93,13 @@ final class RegisterRequest extends FormRequest
         return [
             /** @format email */
             'email' => ['required', 'string', new ValidEmail, 'max:254', 'unique:users,email'],
-            'password' => ['required', 'string', Password::min(8)],
+            'password' => ['sometimes', 'required', 'string', Password::min(8)],
             'display_name' => ['required', 'string', 'max:80'],
             /** An IANA time zone identifier, such as "Europe/London" or "America/New_York". */
             'timezone' => ['required', 'string', new IanaTimeZone],
             'locale' => ['sometimes', 'required', 'string', 'max:10'],
+            'install_id' => ['sometimes', 'required', 'string', 'max:255'],
+            'platform' => ['sometimes', 'required', 'string', 'in:ios,android,web'],
         ];
     }
 }

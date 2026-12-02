@@ -44,7 +44,7 @@ it('creates a group from the owner\'s People and returns it with its members', f
     expect($response->json('data.member_count'))->toBe(2);
     expect(collect(pluckJson($response, 'data.members', 'display_name'))->all())->toBe(['Amina', 'Brian']);
     expect(array_keys($response->json('data')))->toBe(['id', 'name', 'member_count', 'members', 'created_at', 'updated_at']);
-    expect(array_keys($response->json('data.members.0')))->toBe(['user_id', 'display_name', 'added_at']);
+    expect(array_keys($response->json('data.members.0')))->toBe(['user_id', 'display_name', 'avatar_url', 'added_at']);
 
     $group = Group::query()->sole();
     expect($group->owner_id)->toBe($owner->id);

@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Application\Auth\ResendEmailVerification;
 use App\Application\Groups\GroupRepository;
+use App\Application\Notifications\SmsSender;
 use App\Application\People\PeopleRepository;
 use App\Application\Plans\InviteRepository;
 use App\Application\Plans\PlanActivityRepository;
@@ -22,6 +23,8 @@ use App\Infrastructure\Auth\EmailVerificationLink;
 use App\Infrastructure\Notifications\Mail\PlanInviteMail;
 use App\Infrastructure\Notifications\Mail\ResetPasswordMail;
 use App\Infrastructure\Notifications\Mail\VerifyEmailMail;
+use App\Infrastructure\Notifications\Sms\LogSmsSender;
+use App\Infrastructure\Notifications\Sms\TwilioSmsSender;
 use App\Infrastructure\OpenApi\PasswordRuleTransformer;
 use App\Infrastructure\Outbox\OutboxHandlers;
 use App\Infrastructure\Persistence\Eloquent\EloquentBusyBlockRepository;
@@ -45,6 +48,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use InvalidArgumentException;
 use Laravel\Sanctum\Sanctum;
 use Symfony\Component\Mailer\Bridge\Brevo\Transport\BrevoTransportFactory;
 use Symfony\Component\Mailer\Transport\Dsn;
@@ -68,6 +72,33 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(GroupRepository::class, EloquentGroupRepository::class);
         $this->app->bind(PlanInvitationRepository::class, EloquentPlanInvitationRepository::class);
         $this->app->singleton(OutboxHandlers::class);
+
+        // SMS_DRIVER picks the gateway; unset, it is Twilio when its credentials are complete
+        // and the log driver otherwise, so local development and the suite send nothing. An
+        // explicit `twilio` with a credential missing throws from TwilioSmsSender's
+        // constructor when the sender is first resolved - a loud misconfiguration, rather than
+        // invites quietly going to a log file in production.
+        $this->app->bind(SmsSender::class, function (): SmsSender {
+            $twilio = array_map(
+                fn (mixed $value): string => is_string($value) ? trim($value) : '',
+                (array) config('services.twilio'),
+            );
+            $sid = $twilio['account_sid'] ?? '';
+            $token = $twilio['auth_token'] ?? '';
+            $from = $twilio['from'] ?? '';
+            $service = $twilio['messaging_service_sid'] ?? '';
+
+            $driver = config('services.sms.driver');
+            $driver = is_string($driver) && trim($driver) !== ''
+                ? strtolower(trim($driver))
+                : ($sid !== '' && $token !== '' && ($from !== '' || $service !== '') ? 'twilio' : 'log');
+
+            return match ($driver) {
+                'twilio' => new TwilioSmsSender($sid, $token, $from === '' ? null : $from, $service === '' ? null : $service),
+                'log' => new LogSmsSender((bool) config('app.debug')),
+                default => throw new InvalidArgumentException("Unknown SMS_DRIVER [{$driver}]: use twilio or log."),
+            };
+        });
 
         // Scramble documents the string rule `min:12` but ships nothing that understands
         // Illuminate's Password rule object, so Password::min(12) published no minLength at

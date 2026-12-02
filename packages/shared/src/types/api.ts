@@ -68,6 +68,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["me.avatar.store"];
+        delete: operations["me.avatar.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/busy-blocks": {
         parameters: {
             query?: never;
@@ -664,6 +680,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/plans/{plan}/invites/sms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["plans.invites.sms.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set the first password for an account that has none
+         * @description For an account registered with an email and a name only, or created through Google or Apple: `has_password` is `false` on the user. Sets the password and returns the user with `has_password: true`. It never replaces an existing password - that is what forgot-password is for.
+         */
+        post: operations["me.password.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/verify-email": {
         parameters: {
             query?: never;
@@ -808,6 +860,7 @@ export interface components {
         GroupMemberResource: {
             user_id: string;
             display_name: string;
+            avatar_url: string | null;
             /** Format: date-time */
             added_at: string;
         };
@@ -875,6 +928,7 @@ export interface components {
         PendingInvitationResource: {
             user_id: string;
             display_name: string;
+            avatar_url: string | null;
             /** Format: date-time */
             invited_at: string;
         };
@@ -882,6 +936,7 @@ export interface components {
         PersonResource: {
             user_id: string;
             display_name: string;
+            avatar_url: string | null;
             shared_plan_count: number;
             /** Format: date-time */
             last_planned_at: string;
@@ -952,6 +1007,7 @@ export interface components {
         PlanMemberResource: {
             user_id: string;
             display_name: string;
+            avatar_url: string | null;
             role: string;
             status: string;
             /** Format: date-time */
@@ -969,6 +1025,7 @@ export interface components {
             plan_id: string;
             user_id: string | null;
             user_display_name: string | null;
+            user_avatar_url: string | null;
             body: string;
             /** Format: date-time */
             edited_at: string | null;
@@ -1005,11 +1062,14 @@ export interface components {
         RegisterRequest: {
             /** Format: email */
             email: string;
-            password: string;
+            password?: string;
             display_name: string;
             /** @description An IANA time zone identifier, such as "Europe/London" or "America/New_York". */
             timezone: string;
             locale?: string;
+            install_id?: string;
+            /** @enum {string} */
+            platform?: "ios" | "android" | "web";
         };
         /** ResetPasswordRequest */
         ResetPasswordRequest: {
@@ -1043,6 +1103,10 @@ export interface components {
         SendMessageRequest: {
             body: string;
         };
+        /** SendSmsInvitesRequest */
+        SendSmsInvitesRequest: {
+            phone_numbers: string[];
+        };
         /** SessionResource */
         SessionResource: {
             access_token: string;
@@ -1052,6 +1116,20 @@ export interface components {
             /** Format: date-time */
             refresh_token_expires_at: string;
             user: components["schemas"]["UserResource"];
+        };
+        /** SetPasswordRequest */
+        SetPasswordRequest: {
+            password: string;
+        };
+        /** SmsInviteResultResource */
+        SmsInviteResultResource: {
+            phone_number: string;
+            /** @enum {string} */
+            status: "sent" | "already_invited" | "failed";
+        };
+        /** SmsInvitesResource */
+        SmsInvitesResource: {
+            results: components["schemas"]["SmsInviteResultResource"][];
         };
         /** SyncBusyBlocksRequest */
         SyncBusyBlocksRequest: {
@@ -1079,12 +1157,22 @@ export interface components {
             timezone?: string;
             locale?: string;
         };
+        /** UploadAvatarRequest */
+        UploadAvatarRequest: {
+            /**
+             * Format: binary
+             * @description Maximum file size: 2048 kilobytes.
+             */
+            avatar: string;
+        };
         /** UserResource */
         UserResource: {
             id: string;
             email: string;
             email_verified: boolean;
+            has_password: boolean;
             display_name: string;
+            avatar_url: string | null;
             timezone: string;
             locale: string;
         };
@@ -1401,6 +1489,57 @@ export interface operations {
                     };
                 };
             };
+        };
+    };
+    "me.avatar.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UploadAvatarRequest"];
+            };
+        };
+        responses: {
+            /** @description `UserResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["UserResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "me.avatar.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `UserResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["UserResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
         };
     };
     "me.busy-blocks.show": {
@@ -3289,14 +3428,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description `UserResource` */
+            /** @description `SessionResource` */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["UserResource"];
+                        data: components["schemas"]["SessionResource"];
                     };
                 };
             };
@@ -3598,6 +3737,120 @@ export interface operations {
                     };
                 };
             };
+        };
+    };
+    "plans.invites.sms.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendSmsInvitesRequest"];
+            };
+        };
+        responses: {
+            /** @description `SmsInvitesResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SmsInvitesResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description The signed-in member may not invite people to this Plan. Inviting requires Owner or Admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            /** @description No Plan with this id is visible to the signed-in user. The same body is returned for a Plan that does not exist and for one the user is not an active member of. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            /** @description The Plan cannot be invited to: it has been archived, or its visibility is private. The message distinguishes the two. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many invites. Requests share the invite budget (50 per day per user, 20 per hour per Plan); text messages are also capped at 30 per day per user and 60 per day per Plan, and a request for more than is left is refused whole. Carries Retry-After. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
+    "me.password.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description `UserResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["UserResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description The account already has a password (`code`: `password_already_set`). Use forgot-password to change it. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        code: string;
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
         };
     };
     "auth.verify-email": {

@@ -43,12 +43,14 @@ it('lists everyone the viewer shares an active Plan with, once each, with the co
         [
             'user_id' => $amina->id,
             'display_name' => 'Amina',
+            'avatar_url' => null,
             'shared_plan_count' => 2,
             'last_planned_at' => '2026-05-01T10:00:00.000+00:00',
         ],
         [
             'user_id' => $brian->id,
             'display_name' => 'Brian',
+            'avatar_url' => null,
             'shared_plan_count' => 1,
             'last_planned_at' => '2026-03-01T10:00:00.000+00:00',
         ],
@@ -63,7 +65,7 @@ it('publishes no email and nothing but the four fields', function (): void {
 
     $row = withToken($access)->getJson('/api/v1/people')->assertOk()->json('data.0');
 
-    expect(array_keys($row))->toBe(['user_id', 'display_name', 'shared_plan_count', 'last_planned_at']);
+    expect(array_keys($row))->toBe(['user_id', 'display_name', 'avatar_url', 'shared_plan_count', 'last_planned_at']);
     expect(json_encode($row))->not->toContain($amina->email);
 });
 

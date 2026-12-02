@@ -13,5 +13,7 @@ final readonly class GroupMemberView
         public string $userId,
         public string $displayName,
         public DateTimeImmutable $addedAt,
+        /** Where the user's profile photo can be loaded from; null when they have none. */
+        public ?string $avatarUrl = null,
     ) {}
 }

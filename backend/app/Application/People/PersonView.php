@@ -22,5 +22,7 @@ final readonly class PersonView
         public string $displayName,
         public int $sharedPlanCount,
         public DateTimeImmutable $lastPlannedAt,
+        /** Where the user's profile photo can be loaded from; null when they have none. */
+        public ?string $avatarUrl = null,
     ) {}
 }
