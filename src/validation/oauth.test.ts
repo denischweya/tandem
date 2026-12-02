@@ -89,6 +89,7 @@ describe('the OAuth responses', () => {
           id: '0195c2a0-0000-7000-8000-000000000000',
           email: 'x7k2p9qz4m@privaterelay.appleid.com',
           email_verified: true,
+          has_password: false,
           display_name: 'Ada Lovelace',
           avatar_url: null,
           timezone: 'UTC',
