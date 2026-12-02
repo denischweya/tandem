@@ -148,6 +148,8 @@ export type _PlanResourceAcceptsJoinResponse = Expect<
 export const PlanMemberResourceSchema = z.object({
   user_id: z.uuid(),
   display_name: z.string(),
+  /** The person's profile photo URL, or null when they have none. Always present. */
+  avatar_url: z.string().nullable(),
   role: z.string(),
   status: z.string(),
   joined_at: apiTimestamp,
