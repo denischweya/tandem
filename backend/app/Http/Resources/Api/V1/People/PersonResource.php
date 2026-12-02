@@ -22,6 +22,7 @@ final class PersonResource extends JsonResource
         return [
             'user_id' => $this->userId,
             'display_name' => $this->displayName,
+            'avatar_url' => $this->avatarUrl,
             'shared_plan_count' => $this->sharedPlanCount,
             /** @format date-time */
             'last_planned_at' => (string) $this->lastPlannedAt->format(DATE_RFC3339_EXTENDED),

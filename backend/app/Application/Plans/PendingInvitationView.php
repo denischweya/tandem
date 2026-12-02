@@ -17,5 +17,7 @@ final readonly class PendingInvitationView
         public string $userId,
         public string $displayName,
         public DateTimeImmutable $invitedAt,
+        /** Where the user's profile photo can be loaded from; null when they have none. */
+        public ?string $avatarUrl = null,
     ) {}
 }

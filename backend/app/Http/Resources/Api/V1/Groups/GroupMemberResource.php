@@ -17,6 +17,7 @@ final class GroupMemberResource extends JsonResource
         return [
             'user_id' => $this->userId,
             'display_name' => $this->displayName,
+            'avatar_url' => $this->avatarUrl,
             /** @format date-time */
             'added_at' => (string) $this->addedAt->format(DATE_RFC3339_EXTENDED),
         ];

@@ -19,6 +19,7 @@ use App\Models\User;
 use Dedoc\Scramble\Attributes\ExcludeRouteFromDocs;
 use Illuminate\Contracts\Translation\Translator;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -39,6 +40,7 @@ use Tests\TestCase;
 
 use function Pest\Laravel\artisan;
 use function Pest\Laravel\postJson;
+use function Pest\Laravel\withToken;
 
 uses(TestCase::class)->in('Feature');
 
@@ -1009,6 +1011,74 @@ function pluckJson(TestResponse $response, string $path, string $field): array
     }
 
     return array_values(array_map(fn (mixed $row): mixed => is_array($row) ? ($row[$field] ?? null) : null, $rows));
+}
+
+/**
+ * The bytes of a real PNG of the given size, built by hand so the avatar tests need no image
+ * extension (GD is not a dependency of this project, and UploadedFile::fake()->image() needs it).
+ * 8-bit greyscale, every pixel black.
+ */
+function pngBytes(int $width, int $height): string
+{
+    $chunk = fn (string $type, string $data): string => pack('N', strlen($data)).$type.$data.pack('N', crc32($type.$data));
+    $pixels = gzcompress(str_repeat("\x00".str_repeat("\x00", $width), $height));
+
+    if ($pixels === false) {
+        throw new RuntimeException('gzcompress() failed while building a PNG fixture.');
+    }
+
+    return "\x89PNG\r\n\x1a\n"
+        .$chunk('IHDR', pack('NNCCCCC', $width, $height, 8, 0, 0, 0, 0))
+        .$chunk('IDAT', $pixels)
+        .$chunk('IEND', '');
+}
+
+/**
+ * The header of a baseline JPEG of the given size: enough for fileinfo to call it image/jpeg and
+ * for getimagesize() to read its dimensions, which is everything the upload rules look at.
+ */
+function jpegBytes(int $width, int $height): string
+{
+    return "\xFF\xD8"
+        ."\xFF\xE0".pack('n', 16)."JFIF\x00\x01\x01\x00".pack('nn', 1, 1)."\x00\x00"
+        ."\xFF\xC0".pack('n', 11)."\x08".pack('nn', $height, $width)."\x01\x01\x11\x00"
+        ."\xFF\xD9";
+}
+
+/** The header of an extended-format WebP of the given size; see jpegBytes(). */
+function webpBytes(int $width, int $height): string
+{
+    $canvas = substr(pack('V', $width - 1), 0, 3).substr(pack('V', $height - 1), 0, 3);
+    $body = 'WEBP'.'VP8X'.pack('V', 10)."\x00\x00\x00\x00".$canvas;
+
+    return 'RIFF'.pack('V', strlen($body)).$body;
+}
+
+/**
+ * An upload whose content type is detected from its BYTES. UploadedFile::fake() cannot stand in
+ * here: its getMimeType() reports a type guessed from the file NAME, which would make every
+ * "refuses a disguised file" assertion pass or fail on the name alone.
+ */
+function uploadOf(string $bytes, string $clientName = 'avatar.png', ?string $clientMimeType = null): UploadedFile
+{
+    $path = tempnam(sys_get_temp_dir(), 'avatar-test-');
+
+    if ($path === false || file_put_contents($path, $bytes) === false) {
+        throw new RuntimeException('Could not write an upload fixture to the temp directory.');
+    }
+
+    return new UploadedFile($path, $clientName, $clientMimeType, null, true);
+}
+
+/**
+ * POST /me/avatar as multipart/form-data, asking for JSON back. `$file` is mixed so a test can
+ * send something that is not a file at all.
+ *
+ * @return TestResponse<Response>
+ */
+function uploadAvatar(string $access, mixed $file): TestResponse
+{
+    return withToken($access)->post('/api/v1/me/avatar', ['avatar' => $file], ['Accept' => 'application/json']);
 }
 
 /** An `invited` row, as POST /plans/{plan}/members writes it. */

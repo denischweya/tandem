@@ -27,6 +27,7 @@ final class PlanMessageResource extends JsonResource
             'plan_id' => $this->planId,
             'user_id' => $this->userId,
             'user_display_name' => $this->userDisplayName,
+            'user_avatar_url' => $this->userAvatarUrl,
             'body' => $this->body,
             /** @format date-time */
             'edited_at' => $this->editedAt === null ? null : (string) $this->editedAt->format(DATE_RFC3339_EXTENDED),
