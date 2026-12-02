@@ -369,6 +369,7 @@ describe('UserSchema and SessionSchema', () => {
     email: 'ada@example.test',
     email_verified: true,
     display_name: 'Ada',
+    avatar_url: null,
     timezone: 'Europe/London',
     locale: 'en',
   };
@@ -418,8 +419,8 @@ describe('UserSchema and SessionSchema', () => {
   });
 
   it('strips a field the server adds, so a server can deploy ahead of a client', () => {
-    const parsed = UserSchema.parse({ ...user, avatar_url: 'https://example.test/a.png' });
-    expect(parsed).not.toHaveProperty('avatar_url');
+    const parsed = UserSchema.parse({ ...user, pronouns: 'she/her' });
+    expect(parsed).not.toHaveProperty('pronouns');
     // Note that the same addition FAILS _UserAcceptsMeShowResponse at compile time once the
     // contract is re-synced. Runtime tolerance and compile-time strictness are both wanted:
     // the client keeps working, and this repo still has to be updated.

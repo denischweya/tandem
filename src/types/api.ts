@@ -68,6 +68,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["me.avatar.store"];
+        delete: operations["me.avatar.destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/busy-blocks": {
         parameters: {
             query?: never;
@@ -824,6 +840,7 @@ export interface components {
         GroupMemberResource: {
             user_id: string;
             display_name: string;
+            avatar_url: string | null;
             /** Format: date-time */
             added_at: string;
         };
@@ -891,6 +908,7 @@ export interface components {
         PendingInvitationResource: {
             user_id: string;
             display_name: string;
+            avatar_url: string | null;
             /** Format: date-time */
             invited_at: string;
         };
@@ -898,6 +916,7 @@ export interface components {
         PersonResource: {
             user_id: string;
             display_name: string;
+            avatar_url: string | null;
             shared_plan_count: number;
             /** Format: date-time */
             last_planned_at: string;
@@ -968,6 +987,7 @@ export interface components {
         PlanMemberResource: {
             user_id: string;
             display_name: string;
+            avatar_url: string | null;
             role: string;
             status: string;
             /** Format: date-time */
@@ -985,6 +1005,7 @@ export interface components {
             plan_id: string;
             user_id: string | null;
             user_display_name: string | null;
+            user_avatar_url: string | null;
             body: string;
             /** Format: date-time */
             edited_at: string | null;
@@ -1109,12 +1130,21 @@ export interface components {
             timezone?: string;
             locale?: string;
         };
+        /** UploadAvatarRequest */
+        UploadAvatarRequest: {
+            /**
+             * Format: binary
+             * @description Maximum file size: 2048 kilobytes.
+             */
+            avatar: string;
+        };
         /** UserResource */
         UserResource: {
             id: string;
             email: string;
             email_verified: boolean;
             display_name: string;
+            avatar_url: string | null;
             timezone: string;
             locale: string;
         };
@@ -1431,6 +1461,57 @@ export interface operations {
                     };
                 };
             };
+        };
+    };
+    "me.avatar.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UploadAvatarRequest"];
+            };
+        };
+        responses: {
+            /** @description `UserResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["UserResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "me.avatar.destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `UserResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["UserResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
         };
     };
     "me.busy-blocks.show": {
