@@ -43,3 +43,20 @@ export const UpdateProfileSchema = z.object({
 export type _UpdateProfileMatchesApi = Expect<
   WireEquivalent<z.infer<typeof UpdateProfileSchema>, UpdateProfileBody>
 >;
+
+type SetPasswordBody = NonNullable<
+  paths['/me/password']['post']['requestBody']
+>['content']['application/json'];
+
+/**
+ * POST /me/password: the FIRST password of an account that has none (`has_password: false`).
+ * The same length rule as `RegisterSchema` and `ResetPasswordSchema`. The API answers 409
+ * (`code: password_already_set`) for an account that already has one.
+ */
+export const SetPasswordSchema = z.object({
+  password: z.string().min(8),
+});
+
+export type _SetPasswordMatchesApi = Expect<
+  WireEquivalent<z.infer<typeof SetPasswordSchema>, SetPasswordBody>
+>;

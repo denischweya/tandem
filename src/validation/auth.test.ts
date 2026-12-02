@@ -15,7 +15,7 @@ import {
   VerifyEmailSchema,
 } from './auth';
 import { SessionSchema, UserSchema } from './session';
-import { UpdateProfileSchema } from './users';
+import { SetPasswordSchema, UpdateProfileSchema } from './users';
 
 /**
  * One case per RULE boundary rather than one per schema: the assignability assertions in
@@ -37,6 +37,40 @@ const validRegistration = {
 };
 
 describe('RegisterSchema', () => {
+  it('accepts a registration with no password at all, and still refuses a short or empty one', () => {
+    // Sign-up asks for an email and a name; the password is set afterwards. The API's rule is
+    // ['sometimes', 'required', Password::min(8)]: absent is fine, present-but-empty is a 422.
+    const withoutPassword = {
+      email: validRegistration.email,
+      display_name: validRegistration.display_name,
+      timezone: validRegistration.timezone,
+    };
+    const parsed = RegisterSchema.safeParse(withoutPassword);
+    expect(parsed.success).toBe(true);
+    expect(parsed.success && 'password' in parsed.data).toBe(false);
+
+    expect(RegisterSchema.safeParse({ ...withoutPassword, password: '' }).success).toBe(false);
+    expect(RegisterSchema.safeParse({ ...withoutPassword, password: '1234567' }).success).toBe(
+      false,
+    );
+    expect(RegisterSchema.safeParse({ ...withoutPassword, password: '12345678' }).success).toBe(
+      true,
+    );
+  });
+
+  it('accepts the device keys a session is remembered by, with the API platform enum', () => {
+    expect(
+      RegisterSchema.safeParse({ ...validRegistration, install_id: 'abc', platform: 'ios' })
+        .success,
+    ).toBe(true);
+    expect(RegisterSchema.safeParse({ ...validRegistration, platform: 'windows' }).success).toBe(
+      false,
+    );
+    expect(
+      RegisterSchema.safeParse({ ...validRegistration, install_id: 'a'.repeat(256) }).success,
+    ).toBe(false);
+  });
+
   it('accepts an email at the 254-character limit and rejects 255', () => {
     expect(emailOfLength(254)).toHaveLength(254);
     expect(
@@ -363,11 +397,25 @@ describe('UpdateProfileSchema', () => {
   });
 });
 
+describe('SetPasswordSchema', () => {
+  it('accepts 8 characters and rejects 7, the same boundary as registration and reset', () => {
+    expect(SetPasswordSchema.safeParse({ password: '12345678' }).success).toBe(true);
+    expect(SetPasswordSchema.safeParse({ password: '1234567' }).success).toBe(false);
+    expect(SetPasswordSchema.safeParse({}).success).toBe(false);
+  });
+
+  it('does not trim: spaces are part of a password', () => {
+    const parsed = SetPasswordSchema.safeParse({ password: '  spaced  ' });
+    expect(parsed.success && parsed.data.password).toBe('  spaced  ');
+  });
+});
+
 describe('UserSchema and SessionSchema', () => {
   const user = {
     id: '0199e2e4-0000-7000-8000-000000000000',
     email: 'ada@example.test',
     email_verified: true,
+    has_password: true,
     display_name: 'Ada',
     timezone: 'Europe/London',
     locale: 'en',

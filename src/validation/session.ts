@@ -59,13 +59,16 @@ export const UserSchema = z.object({
   id: z.uuid(),
   email: z.string(),
   email_verified: z.boolean(),
+  // False until a password has been set: an account registered with an email and a name
+  // only, or created through Google or Apple.
+  has_password: z.boolean(),
   display_name: z.string(),
   timezone: z.string(),
   locale: z.string(),
 });
 
-type RegisterResponseUser =
-  paths['/auth/register']['post']['responses'][201]['content']['application/json']['data'];
+type SetPasswordResponseUser =
+  paths['/me/password']['post']['responses'][200]['content']['application/json']['data'];
 type MeShowResponseUser =
   paths['/me']['get']['responses'][200]['content']['application/json']['data'];
 type MeUpdateResponseUser =
@@ -73,8 +76,8 @@ type MeUpdateResponseUser =
 type VerifyEmailResponseUser =
   paths['/auth/verify-email']['post']['responses'][200]['content']['application/json']['data'];
 
-export type _UserAcceptsRegisterResponse = Expect<
-  WireEquivalent<RegisterResponseUser, z.input<typeof UserSchema>>
+export type _UserAcceptsSetPasswordResponse = Expect<
+  WireEquivalent<SetPasswordResponseUser, z.input<typeof UserSchema>>
 >;
 export type _UserAcceptsMeShowResponse = Expect<
   WireEquivalent<MeShowResponseUser, z.input<typeof UserSchema>>
@@ -109,11 +112,18 @@ export const SessionSchema = z.object({
 
 type LoginResponseSession =
   paths['/auth/login']['post']['responses'][200]['content']['application/json']['data'];
+// Registration answers with a session, not a bare user: an account registered without a
+// password has nothing to call POST /auth/login with.
+type RegisterResponseSession =
+  paths['/auth/register']['post']['responses'][201]['content']['application/json']['data'];
 type RefreshResponseSession =
   paths['/auth/refresh']['post']['responses'][200]['content']['application/json']['data'];
 
 export type _SessionAcceptsLoginResponse = Expect<
   WireEquivalent<LoginResponseSession, z.input<typeof SessionSchema>>
+>;
+export type _SessionAcceptsRegisterResponse = Expect<
+  WireEquivalent<RegisterResponseSession, z.input<typeof SessionSchema>>
 >;
 export type _SessionAcceptsRefreshResponse = Expect<
   WireEquivalent<RefreshResponseSession, z.input<typeof SessionSchema>>
