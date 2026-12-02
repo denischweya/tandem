@@ -9,6 +9,8 @@ import {
   PlanActivityResourceSchema,
   PlanInviteCreatedResourceSchema,
   PlanPageSchema,
+  SendSmsInvitesRequestSchema,
+  SmsInvitesResourceSchema,
   UpdatePlanRequestSchema,
 } from './plans';
 
@@ -222,5 +224,50 @@ describe('ErrorEnvelopeSchema', () => {
 
   it('rejects a body with no message at all', () => {
     expect(ErrorEnvelopeSchema.safeParse({}).success).toBe(false);
+  });
+});
+
+describe('SendSmsInvitesRequestSchema', () => {
+  const number = (i: number) => `+2547000000${String(i).padStart(2, '0')}`;
+
+  it('takes one to ten numbers', () => {
+    const numbers = Array.from({ length: 11 }, (_, i) => number(i));
+    expect(SendSmsInvitesRequestSchema.safeParse({ phone_numbers: [] }).success).toBe(false);
+    expect(SendSmsInvitesRequestSchema.safeParse({}).success).toBe(false);
+    expect(
+      SendSmsInvitesRequestSchema.safeParse({ phone_numbers: numbers.slice(0, 1) }).success,
+    ).toBe(true);
+    expect(
+      SendSmsInvitesRequestSchema.safeParse({ phone_numbers: numbers.slice(0, 10) }).success,
+    ).toBe(true);
+    expect(SendSmsInvitesRequestSchema.safeParse({ phone_numbers: numbers }).success).toBe(false);
+  });
+
+  it('accepts only E.164 numbers', () => {
+    const parses = (value: string) =>
+      SendSmsInvitesRequestSchema.safeParse({ phone_numbers: [value] }).success;
+    expect(parses('+254712345678')).toBe(true);
+    expect(parses(' +14155552671 ')).toBe(true);
+    expect(parses('+12345678')).toBe(true);
+    expect(parses('+123456789012345')).toBe(true);
+    expect(parses('0712345678')).toBe(false);
+    expect(parses('254712345678')).toBe(false);
+    expect(parses('+254 712 345 678')).toBe(false);
+    expect(parses('+0712345678')).toBe(false);
+    expect(parses('+1234567')).toBe(false);
+    expect(parses('+1234567890123456')).toBe(false);
+  });
+});
+
+describe('SmsInvitesResourceSchema', () => {
+  it('parses each status the API publishes and no other', () => {
+    const results = (status: string) => ({
+      results: [{ phone_number: '+254712345678', status }],
+    });
+    for (const status of ['sent', 'already_invited', 'failed']) {
+      expect(SmsInvitesResourceSchema.safeParse(results(status)).success).toBe(true);
+    }
+    expect(SmsInvitesResourceSchema.safeParse(results('queued')).success).toBe(false);
+    expect(SmsInvitesResourceSchema.safeParse({ results: [] }).success).toBe(true);
   });
 });
