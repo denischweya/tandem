@@ -26,6 +26,31 @@ return [
         'key' => env('BREVO_API_KEY'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | SMS (plan invites by text message)
+    |--------------------------------------------------------------------------
+    |
+    | `sms.driver` is `twilio` or `log`. Left unset it is `twilio` when the Twilio
+    | credentials below are complete and `log` otherwise, so an environment with
+    | no SMS account writes each message to the log instead of sending it.
+    |
+    | Twilio needs the account SID and auth token, plus a sender: a Messaging
+    | Service SID (preferred) or a From number / alphanumeric sender id.
+    |
+    */
+
+    'sms' => [
+        'driver' => env('SMS_DRIVER'),
+    ],
+
+    'twilio' => [
+        'account_sid' => env('TWILIO_ACCOUNT_SID'),
+        'auth_token' => env('TWILIO_AUTH_TOKEN'),
+        'from' => env('TWILIO_FROM'),
+        'messaging_service_sid' => env('TWILIO_MESSAGING_SERVICE_SID'),
+    ],
+
     'ses' => [
         'key' => env('AWS_ACCESS_KEY_ID'),
         'secret' => env('AWS_SECRET_ACCESS_KEY'),

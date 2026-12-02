@@ -4170,6 +4170,132 @@
                 }
             }
         },
+        "/plans/{plan}/invites/sms": {
+            "post": {
+                "operationId": "plans.invites.sms.store",
+                "tags": [
+                    "SendSmsInvites"
+                ],
+                "parameters": [
+                    {
+                        "name": "plan",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SendSmsInvitesRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`SmsInvitesResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/SmsInvitesResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "description": "The signed-in member may not invite people to this Plan. Inviting requires Owner or Admin.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No Plan with this id is visible to the signed-in user. The same body is returned for a Plan that does not exist and for one the user is not an active member of.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The Plan cannot be invited to: it has been archived, or its visibility is private. The message distinguishes the two.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many invites. Requests share the invite budget (50 per day per user, 20 per hour per Plan); text messages are also capped at 30 per day per user and 60 per day per Plan, and a request for more than is left is refused whole. Carries Retry-After.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/auth/verify-email": {
             "post": {
                 "operationId": "auth.verify-email",
@@ -5557,6 +5683,24 @@
                 ],
                 "title": "SendMessageRequest"
             },
+            "SendSmsInvitesRequest": {
+                "type": "object",
+                "properties": {
+                    "phone_numbers": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 32
+                        },
+                        "minItems": 1,
+                        "maxItems": 10
+                    }
+                },
+                "required": [
+                    "phone_numbers"
+                ],
+                "title": "SendSmsInvitesRequest"
+            },
             "SessionResource": {
                 "type": "object",
                 "properties": {
@@ -5586,6 +5730,42 @@
                     "user"
                 ],
                 "title": "SessionResource"
+            },
+            "SmsInviteResultResource": {
+                "type": "object",
+                "properties": {
+                    "phone_number": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "sent",
+                            "already_invited",
+                            "failed"
+                        ]
+                    }
+                },
+                "required": [
+                    "phone_number",
+                    "status"
+                ],
+                "title": "SmsInviteResultResource"
+            },
+            "SmsInvitesResource": {
+                "type": "object",
+                "properties": {
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SmsInviteResultResource"
+                        }
+                    }
+                },
+                "required": [
+                    "results"
+                ],
+                "title": "SmsInvitesResource"
             },
             "SyncBusyBlocksRequest": {
                 "type": "object",

@@ -684,6 +684,7 @@ function planRoutePayloads(): array
         'patch /plans/{plan}/members/{user}' => ['role' => 'admin'],
         'delete /plans/{plan}/members/{user}' => [],
         'post /plans/{plan}/invites' => ['email' => 'invitee@example.test', 'role' => 'member'],
+        'post /plans/{plan}/invites/sms' => ['phone_numbers' => ['+254712345678']],
         // '{user}' is substituted by planRoutePayload()'s caller with a real id: user_ids must be
         // the actor's People, which no fixed uuid can be.
         'post /plans/{plan}/members' => ['user_ids' => ['{user}']],

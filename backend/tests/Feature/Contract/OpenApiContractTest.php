@@ -25,6 +25,7 @@ use App\Http\Requests\Api\V1\Plans\ListPlanActivityRequest;
 use App\Http\Requests\Api\V1\Plans\ListPlanMembersRequest;
 use App\Http\Requests\Api\V1\Plans\ListPlansRequest;
 use App\Http\Requests\Api\V1\Plans\SendMessageRequest;
+use App\Http\Requests\Api\V1\Plans\SendSmsInvitesRequest;
 use App\Http\Requests\Api\V1\Plans\UpdatePlanRequest;
 use App\Http\Requests\Api\V1\Scheduling\ConfirmSuggestionRequest;
 use App\Http\Requests\Api\V1\Scheduling\RespondToSuggestionRequest;
@@ -458,6 +459,15 @@ it('declares every error status the application itself raises', function (): voi
         ['post', '/plans/{plan}/members', '404'],
         ['post', '/plans/{plan}/members', '409'],
         ['post', '/plans/{plan}/members', '429'],
+        // Contact invites. SendSmsInvitesTest: "refuses a plain member with 403 and a non-member
+        // with the Plan-not-found 404, texting nobody", "refuses an archived Plan and a private
+        // Plan with 409, texting nobody", and "caps one sender at thirty texts a day, refusing a
+        // request that would cross it whole" / "shares the plan-invites request budget with the
+        // other invite channels" for the two sources of its 429.
+        ['post', '/plans/{plan}/invites/sms', '403'],
+        ['post', '/plans/{plan}/invites/sms', '404'],
+        ['post', '/plans/{plan}/invites/sms', '409'],
+        ['post', '/plans/{plan}/invites/sms', '429'],
         // GroupsTest: "refuses a fifty-first group with 409" and "throttles group writes at sixty an hour"
         ['post', '/groups', '409'],
         ['post', '/groups', '429'],
@@ -739,8 +749,9 @@ it('wraps every success response in the data envelope', function (): void {
     // response, confirm) and one bodyless (cancel the event); people and groups add ten
     // enveloped and four bodyless. The verification-email resend adds two bodyless (its 202
     // and its 204). OAuth (ADR 0008) adds two enveloped (sign-in, list identities) and one
-    // bodyless (unlink). Withdrawing busy blocks adds one bodyless.
-    expect([$enveloped, $bodyless])->toBe([39, 19]);
+    // bodyless (unlink). Withdrawing busy blocks adds one bodyless. Texting invite links adds
+    // one enveloped.
+    expect([$enveloped, $bodyless])->toBe([40, 19]);
 });
 
 it('publishes both session expiries as date-time, not as a bare string', function (): void {
@@ -849,6 +860,8 @@ it('publishes required-versus-optional exactly as the rules state it', function 
         'UpdateGroupRequest' => UpdateGroupRequest::class,
         'AddGroupMembersRequest' => AddGroupMembersRequest::class,
         'AddPlanMembersRequest' => AddPlanMembersRequest::class,
+        // POST /plans/{plan}/invites/sms. One required list, `phone_numbers`.
+        'SendSmsInvitesRequest' => SendSmsInvitesRequest::class,
         // POST /auth/oauth/{provider} (ADR 0008). A body schema, no @query keys.
         'OAuthSignInRequest' => OAuthSignInRequest::class,
     ];
@@ -1388,6 +1401,11 @@ it('publishes the IANA note on registration timezone, and no other prose anywher
         'paths./plans/{plan}/members.post.responses.404.description',
         'paths./plans/{plan}/members.post.responses.409.description',
         'paths./plans/{plan}/members.post.responses.429.description',
+        'paths./plans/{plan}/invites/sms.post.responses.200.description',
+        'paths./plans/{plan}/invites/sms.post.responses.403.description',
+        'paths./plans/{plan}/invites/sms.post.responses.404.description',
+        'paths./plans/{plan}/invites/sms.post.responses.409.description',
+        'paths./plans/{plan}/invites/sms.post.responses.429.description',
         'paths./groups.get.responses.200.description',
         'paths./groups.post.responses.201.description',
         'paths./groups.post.responses.409.description',

@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\V1\Plans\PendingInvitationController;
 use App\Http\Controllers\Api\V1\Plans\PlanActivityController;
 use App\Http\Controllers\Api\V1\Plans\PlanMemberController;
 use App\Http\Controllers\Api\V1\Plans\RevokeInviteController;
+use App\Http\Controllers\Api\V1\Plans\SendSmsInvitesController;
 use App\Http\Controllers\Api\V1\Plans\UpdatePlanController;
 use Illuminate\Support\Facades\Route;
 
@@ -123,3 +124,12 @@ Route::post('/plans/{plan}/invites', InvitePlanMemberController::class)
 Route::post('/plans/{plan}/members', AddPlanMembersController::class)
     ->middleware(['auth:sanctum', 'throttle:plan-invites'])
     ->name('plans.members.store');
+
+// Texting an invite link to people who are not on Tandem yet (phone contacts). It mints the
+// same invites as plans.invites.store, so it spends the same throttle:plan-invites request
+// budget; the limits that count MESSAGES rather than requests - per sender, per Plan and per
+// number - are SmsInviteRateLimiter's, applied inside the use case. Standalone, like the two
+// routes above, so it carries its own auth:sanctum.
+Route::post('/plans/{plan}/invites/sms', SendSmsInvitesController::class)
+    ->middleware(['auth:sanctum', 'throttle:plan-invites'])
+    ->name('plans.invites.sms.store');

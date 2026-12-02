@@ -6,6 +6,7 @@ namespace App\Application\Plans;
 
 use App\Domain\Plans\ActivityType;
 use App\Domain\Plans\Capability;
+use App\Domain\Plans\InviteChannel;
 use App\Domain\Plans\MemberRole;
 use App\Domain\Plans\PlanPermissions;
 use App\Domain\Plans\PlanStatus;
@@ -37,9 +38,21 @@ final readonly class InvitePlanMember
      * PlanNotVisible's one 404 body for a malformed id, an unknown Plan, no membership row, and a
      * membership whose status grants no access - and only a caller who has already proved they
      * can see the Plan can reach any of the refusals below it.
+     *
+     * $channel is how the link will reach its recipient, and only the activity row reads it.
+     * Left null it follows the address: an emailed invite when there is one, a bare link when
+     * there is not. SendSmsInvites passes InviteChannel::Sms with no address - the invite is
+     * an ordinary link-only one, and the text message that carries it is that use case's job.
      */
-    public function execute(User $actor, string $planId, ?Email $email, MemberRole $role): IssuedInvite
-    {
+    public function execute(
+        User $actor,
+        string $planId,
+        ?Email $email,
+        MemberRole $role,
+        ?InviteChannel $channel = null,
+    ): IssuedInvite {
+        $channel ??= $email === null ? InviteChannel::Link : InviteChannel::Email;
+
         $context = $this->plans->findVisibleTo($planId, $actor->id);
 
         // 403, not 404: this member can plainly see the Plan, so there is nothing left to
@@ -75,7 +88,7 @@ final readonly class InvitePlanMember
             throw new PlanNotInvitable;
         }
 
-        return DB::transaction(function () use ($actor, $context, $email, $role): IssuedInvite {
+        return DB::transaction(function () use ($actor, $context, $email, $role, $channel): IssuedInvite {
             // One transaction: mint the token and insert the row, write the activity row, and -
             // for the emailed channel only - write the outbox event. All three commit together,
             // so a Plan that was not invited to has no "invited" row and no email is ever sent
@@ -105,7 +118,7 @@ final readonly class InvitePlanMember
                 // an invited address is personal data about someone who is not a member
                 // (blueprint §126); only owners and admins can see the invite list. The rendered
                 // copy is "Denis sent an invite" rather than naming a stranger.
-                ['channel' => $email === null ? 'link' : 'email', 'role' => $role->value],
+                ['channel' => $channel->value, 'role' => $role->value],
             );
 
             if ($email !== null) {

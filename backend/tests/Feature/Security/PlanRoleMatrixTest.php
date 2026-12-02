@@ -270,6 +270,17 @@ function planRoleMatrix(): array
                 'expect' => ['owner' => 'allowed', 'admin' => 'allowed', 'member' => 'unauthorized'],
             ]],
         ],
+        // Texting an invite link mints a member-role invite, so it is `invite a member` by
+        // another channel: owner and admin. The default SMS driver in the suite is the log one.
+        'post /plans/{plan}/invites/sms' => [
+            'expectedCases' => 1,
+            'cases' => [[
+                'case' => 'text an invite link',
+                'target' => 'none',
+                'payload' => ['phone_numbers' => ['+254712345678']],
+                'expect' => ['owner' => 'allowed', 'admin' => 'allowed', 'member' => 'unauthorized'],
+            ]],
+        ],
         'post /plans/{plan}/invites' => [
             'expectedCases' => 2,
             'cases' => [
@@ -528,7 +539,7 @@ it('covers every Plan route in the role matrix', function (): void {
 
     expect($unrowed)->toBeEmpty('Plan routes with no planRoleMatrix() entry: '.implode(', ', $unrowed));
     expect($stale)->toBeEmpty('planRoleMatrix() entries naming no Plan route: '.implode(', ', $stale));
-    expect($keys)->toHaveCount(28);
+    expect($keys)->toHaveCount(29);
 
     $cases = 0;
 
@@ -717,9 +728,9 @@ it('covers every Plan route in the role matrix', function (): void {
     // three routes with no role check carry none, and so do the author-only edit/delete
     // message routes. The scheduling sub-project adds one each for its five routes, and the
     // people-and-groups wave one each for POST /members, GET /invitations and
-    // DELETE /invitations/{invitee}. The grand total is the floor under every route at once: a
+    // DELETE /invitations/{invitee}, and contact invites one for POST /invites/sms. The grand total is the floor under every route at once: a
     // matrix whose lists were all emptied fails here even where no pair obligation applies.
-    expect($cases)->toBe(29);
+    expect($cases)->toBe(30);
 });
 
 it('answers 403 for every role the matrix forbids and 200, 201 or 204 for every role it allows', function (): void {
@@ -815,7 +826,7 @@ it('answers 403 for every role the matrix forbids and 200, 201 or 204 for every 
         }
     }
 
-    // 29 cases x 3 roles. A filter that matched no routes, or a matrix whose lists were all
+    // 30 cases x 3 roles. A filter that matched no routes, or a matrix whose lists were all
     // emptied, fails here rather than passing green with nothing asserted.
-    expect($checked)->toBe(87);
+    expect($checked)->toBe(90);
 });
