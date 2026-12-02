@@ -71,7 +71,7 @@ To reach the API from a phone or simulator running `tandem-mobile`, `make api` a
 | Variable | Default | Notes |
 |---|---|---|
 | `APP_URL` | `http://localhost:8000` | |
-| `APP_WEB_URL` | `http://localhost:3000` | Origin used for links in emails (verify, reset, invites). Set to `http://localhost:3100` when running `apps/web`'s live Playwright suite. |
+| `APP_WEB_URL` | `http://localhost:3000` | Origin used for links in emails (verify, reset, invites): the web app, not this API. In production it must be the web app's public `https://` origin; unset, it falls back to `APP_URL`. Set to `http://localhost:3100` when running `apps/web`'s live Playwright suite. |
 | `DB_*` | `pgsql`, `127.0.0.1:5432`, `tandem`/`tandem`/`tandem` | Matches `docker-compose.yml`. |
 | `REDIS_CLIENT` | `predis` | phpredis is not installed. Cache, session and queue use Redis. |
 | `MAIL_HOST` / `MAIL_PORT` | `127.0.0.1` / `1025` | Mailpit. |
@@ -157,6 +157,12 @@ into `App\Application`; every file declares `strict_types`.
   `POST /auth/verify-email` and `POST /auth/email/verification-notification` still work;
   clients show `email_verified` from `GET /me` as a non-blocking reminder.
   `tests/Feature/Plans/VerifiedGateTest.php` fails if a route gains the `verified` middleware.
+- Registration needs an email and a name; `password` is optional. `POST /auth/register` returns
+  a session (the same shape as login), so an account registered without a password is signed
+  in on the device that created it. `has_password` on the user says whether one is set, and
+  `POST /me/password` sets the first one - it refuses (409 `password_already_set`) to replace
+  an existing password. Forgot-password works for an account with no password too, and
+  sign-in to such an account answers the same 401 as a wrong password.
 
 ### Routes
 
@@ -166,7 +172,7 @@ regardless of `Accept` (`ForceJsonResponses`).
 | File | Endpoints |
 |---|---|
 | `auth.php` | `POST /auth/{register,login,verify-email,refresh,logout,forgot-password,reset-password}`, `POST /auth/email/verification-notification`, `POST /auth/oauth/{provider}` |
-| `me.php` | `GET\|PATCH\|DELETE /me`, `POST\|DELETE /me/avatar`, `GET /me/identities`, `DELETE /me/identities/{provider}` |
+| `me.php` | `GET\|PATCH\|DELETE /me`, `POST\|DELETE /me/avatar`, `POST /me/password`, `GET /me/identities`, `DELETE /me/identities/{provider}` |
 | `plans.php` | `GET\|POST /plans`, `GET\|PATCH\|DELETE /plans/{plan}`, `POST /plans/{plan}/archive`, members (`GET`, `POST`, `PATCH`/`DELETE /{user}`), `POST /plans/{plan}/join`, invite links (`GET\|POST /plans/{plan}/invites`, `DELETE /{invite}`, `POST /plans/{plan}/invites/sms` to text them), pending invitations (`GET /plans/{plan}/invitations`, `DELETE /{invitee}`), `GET /plans/{plan}/activity` |
 | `invites.php` | `GET /invites/{token}` — unauthenticated invite preview |
 | `messages.php` | Plan chat: `GET\|POST /plans/{plan}/messages`, `PATCH\|DELETE /{message}`, reactions `POST` / `DELETE /{reaction}` |

@@ -30,6 +30,7 @@ function setLocationSearch(query: string): void {
 describe('VerifyEmailClient', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     push.mockClear();
     window.history.pushState({}, '', '/verify-email');
   });
@@ -79,6 +80,37 @@ describe('VerifyEmailClient', () => {
     await screen.findByText('Your email is verified');
     await user.click(screen.getByRole('button', { name: 'Continue to Tandem' }));
     expect(push).toHaveBeenCalledWith('/plans');
+  });
+
+  it('offers no app hand-off on a desktop browser', () => {
+    setLocationSearch(RAW_QUERY);
+
+    render(<VerifyEmailClient />);
+
+    expect(screen.queryByRole('button', { name: 'Open in the Tandem app' })).toBeNull();
+  });
+
+  it('on a phone, hands the raw query VERBATIM to the app through tandem://verify-email', async () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148',
+    );
+    const location = {
+      search: `?${RAW_QUERY}`,
+      href: `https://tandem.test/verify-email?${RAW_QUERY}`,
+    };
+    vi.stubGlobal('location', location);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+
+    render(<VerifyEmailClient />);
+    // Verifying here stays available: the phone may not have the app.
+    expect(screen.getByRole('button', { name: 'Verify email' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Open in the Tandem app' }));
+
+    expect(location.href).toBe(`tandem://verify-email?${RAW_QUERY}`);
+    // The app verifies; this page must not also spend the request.
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   /**

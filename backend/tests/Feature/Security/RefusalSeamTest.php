@@ -26,6 +26,7 @@ use App\Application\Plans\PlanNotEditable;
 use App\Application\Plans\PlanNotInvitable;
 use App\Application\Plans\PlanNotVisible;
 use App\Application\Scheduling\AvailabilitySuggestionNotFound;
+use App\Application\Users\PasswordAlreadySet;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Http\Request;
 
@@ -146,6 +147,7 @@ function refusalBodyTable(): array
         LastSignInMethod::class => [409, '{"message":"This is the only way to sign in to your account. Set a password or link another account first.","code":"oauth_last_sign_in_method"}'],
         OAuthIdentityNotLinked::class => [404, '{"message":"That account is not linked."}'],
         UnknownOAuthProvider::class => [404, '{"message":"This sign-in provider is not supported."}'],
+        PasswordAlreadySet::class => [409, '{"message":"This account already has a password. Use \\"Forgot password\\" to change it.","code":"password_already_set"}'],
     ];
 }
 
@@ -413,7 +415,7 @@ it('renders exactly one compact body for every application exception', function 
     // NotMessageAuthor), plus scheduling's 1 (AvailabilitySuggestionNotFound), plus the
     // people-and-groups wave's 4, plus OAuth's 6, minus ActorEmailNotVerified (deleted when
     // email verification stopped gating anything).
-    expect($checked)->toBe(24);
+    expect($checked)->toBe(25);
 });
 
 it('registers exactly one render closure for every application exception', function (): void {
@@ -432,7 +434,7 @@ it('registers exactly one render closure for every application exception', funct
         $checked++;
     }
 
-    expect($checked)->toBe(24);
+    expect($checked)->toBe(25);
 });
 
 it('covers every application exception class on disk', function (): void {
@@ -457,7 +459,7 @@ it('covers every application exception class on disk', function (): void {
     // no longer exists fails. The two sides cannot be emptied together, because $tabulated is
     // a literal in this file and $onDisk is read off the filesystem.
     expect($onDisk)->toBe($tabulated);
-    expect($onDisk)->toHaveCount(24);
+    expect($onDisk)->toHaveCount(25);
 });
 
 it('reports none of the refusals marked silent in bootstrap/app.php, reports the ones that are not, and still reports a genuine error', function (): void {
@@ -483,7 +485,7 @@ it('reports none of the refusals marked silent in bootstrap/app.php, reports the
         $checked++;
     }
 
-    expect($checked)->toBe(22);
+    expect($checked)->toBe(23);
     expect(capturedLogRecords($logs))->toBe([]);
 
     // Exactly two application exceptions are deliberately reportable, in refusalBodyTable()'s

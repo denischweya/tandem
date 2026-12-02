@@ -33,6 +33,7 @@ const MOCK_USER = {
   id: '11111111-1111-4111-8111-111111111111',
   email: 'ada@example.test',
   email_verified: true,
+  has_password: true,
   display_name: 'Ada Lovelace',
   avatar_url: null,
   timezone: 'Africa/Nairobi',

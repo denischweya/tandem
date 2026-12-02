@@ -170,10 +170,17 @@ type RegisterBody = NonNullable<
  */
 export const RegisterSchema = z.object({
   email: apiEmail,
-  password: z.string().min(8),
+  // Optional: sign-up asks for an email and a name, and the password is set afterwards with
+  // `SetPasswordSchema` (POST /me/password) or through forgot-password. When it IS sent, the
+  // length rule is the one it always was - and an empty string is refused, not read as "none".
+  password: z.string().min(8).optional(),
   display_name: z.string().trim().min(1).max(80),
   timezone: z.string().trim().min(1),
   locale: z.string().trim().min(1).max(10).optional(),
+  // Registration returns a session, and a session remembers its device - the same two
+  // optional keys as `LoginSchema`.
+  install_id: z.string().trim().min(1).max(255).optional(),
+  platform: z.enum(['ios', 'android', 'web']).optional(),
 });
 
 // The schema's OUTPUT must describe the same wire format as the API's request body - not

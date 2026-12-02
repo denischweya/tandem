@@ -18,7 +18,12 @@ export {
   ResetPasswordSchema,
   ResendVerificationStatusSchema,
 } from './validation/auth';
-export { UpdateProfileSchema, AVATAR_UPLOAD_FIELD, AVATAR_UPLOAD_LIMITS } from './validation/users';
+export {
+  UpdateProfileSchema,
+  SetPasswordSchema,
+  AVATAR_UPLOAD_FIELD,
+  AVATAR_UPLOAD_LIMITS,
+} from './validation/users';
 export { UserSchema, SessionSchema } from './validation/session';
 export {
   PlanResourceSchema,

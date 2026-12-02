@@ -137,6 +137,9 @@ it('accounts for every api/v1 route as Wave 1a, a Plan route, or a named exempti
         // user_profiles row. Covered by tests/Feature/Me/AvatarTest.php.
         'post /me/avatar',
         'delete /me/avatar',
+        // Setting the caller's own first password: names no Plan, acts only on the caller.
+        // Covered by tests/Feature/Me/SetPasswordTest.php.
+        'post /me/password',
     ];
 
     // ADR 0008's OAuth routes. Sign-in is a Wave 1a-shaped auth route reached before there is

@@ -696,6 +696,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set the first password for an account that has none
+         * @description For an account registered with an email and a name only, or created through Google or Apple: `has_password` is `false` on the user. Sets the password and returns the user with `has_password: true`. It never replaces an existing password - that is what forgot-password is for.
+         */
+        post: operations["me.password.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/verify-email": {
         parameters: {
             query?: never;
@@ -1042,11 +1062,14 @@ export interface components {
         RegisterRequest: {
             /** Format: email */
             email: string;
-            password: string;
+            password?: string;
             display_name: string;
             /** @description An IANA time zone identifier, such as "Europe/London" or "America/New_York". */
             timezone: string;
             locale?: string;
+            install_id?: string;
+            /** @enum {string} */
+            platform?: "ios" | "android" | "web";
         };
         /** ResetPasswordRequest */
         ResetPasswordRequest: {
@@ -1093,6 +1116,10 @@ export interface components {
             /** Format: date-time */
             refresh_token_expires_at: string;
             user: components["schemas"]["UserResource"];
+        };
+        /** SetPasswordRequest */
+        SetPasswordRequest: {
+            password: string;
         };
         /** SmsInviteResultResource */
         SmsInviteResultResource: {
@@ -1143,6 +1170,7 @@ export interface components {
             id: string;
             email: string;
             email_verified: boolean;
+            has_password: boolean;
             display_name: string;
             avatar_url: string | null;
             timezone: string;
@@ -3400,14 +3428,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description `UserResource` */
+            /** @description `SessionResource` */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["UserResource"];
+                        data: components["schemas"]["SessionResource"];
                     };
                 };
             };
@@ -3783,6 +3811,46 @@ export interface operations {
                     };
                 };
             };
+        };
+    };
+    "me.password.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description `UserResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["UserResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description The account already has a password (`code`: `password_already_set`). Use forgot-password to change it. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        code: string;
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
         };
     };
     "auth.verify-email": {

@@ -2,7 +2,7 @@
 
 import { UserSchema } from '@tandem/shared';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { z } from 'zod';
 
 import { submitBff } from '@/lib/auth/bffClient';
@@ -21,6 +21,20 @@ type Phase = 'idle' | 'pending' | 'success' | 'error';
  *  403 sentence ("This action is unauthorized.") is not used here even though 403 is
  *  normally on `userMessageFor`'s authored allowlist. */
 const UNUSABLE_LINK_BODY = 'It may have expired or been mistyped. Ask for a new one.';
+
+function subscribeToNothing(): () => void {
+  return () => undefined;
+}
+
+/**
+ * Whether this browser is on a device the mobile app can be installed on. Read through
+ * `useSyncExternalStore` (server snapshot `false`) so the server render and hydration agree.
+ * iPadOS Safari reports itself as a Mac and so is not offered the button; verifying on this
+ * page still works there.
+ */
+function isPhoneOrTablet(): boolean {
+  return /Android|iPhone|iPad|iPod/i.test(window.navigator.userAgent);
+}
 
 /**
  * The landing page for `EmailVerificationLink::for()`'s URL - `config/app.php` points
@@ -50,6 +64,25 @@ export function VerifyEmailClient() {
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>('idle');
   const [message, setMessage] = useState<string | null>(null);
+  const onPhone = useSyncExternalStore(subscribeToNothing, isPhoneOrTablet, () => false);
+
+  /**
+   * Hands the SAME raw query to the installed app through its custom scheme
+   * (`tandem://verify-email?...`, `tandem-mobile/src/features/auth/deepLink.ts`), which
+   * verifies there and lands the visitor signed in on Home. The emailed link is an https URL
+   * to this page so that it opens for everyone - a `tandem://` link in an email is dead on a
+   * device without the app, and several mail clients strip it - which means on a phone it
+   * opens the browser, not the app; this button is the way across until universal links are
+   * hosted. A user gesture, never automatic: a scheme nobody handles fails silently, and
+   * verifying on this page must stay one tap away for a phone without the app.
+   *
+   * The URL is the app's `scheme` (`app.json`) plus its `/verify-email` route, written as a
+   * literal prefix because `@next/next/no-location-assign-relative-destination` reads a
+   * template that starts with an interpolation as a relative, in-app destination.
+   */
+  function openInApp() {
+    window.location.href = `tandem://verify-email?${window.location.search.slice(1)}`;
+  }
 
   async function handleVerify() {
     setPhase('pending');
@@ -132,6 +165,16 @@ export function VerifyEmailClient() {
       >
         Verify email
       </Button>
+      {onPhone ? (
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={openInApp}
+          data-testid="verify-email-open-app"
+        >
+          Open in the Tandem app
+        </Button>
+      ) : null}
     </div>
   );
 }

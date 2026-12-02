@@ -213,12 +213,18 @@ export async function loginHandler(request: Request): Promise<Response> {
 }
 
 /**
- * Validates with `RegisterSchema`, calls `/auth/register` (201, no tokens - confirmed in
- * openapi.json), then `/auth/login` with the same credentials: "create an account and be
- * signed in" is two API calls, and this handler owns the sequencing. On a login failure (or a
- * contract mismatch in its response) it returns 201 with `{user, signedIn: false, email}` and
- * NO cookies - a registered-but-not-signed-in user is a handled state, not a dead end. On a
- * register failure it never calls login at all.
+ * Validates with `RegisterSchema` and calls `/auth/register`, which answers 201 with a SESSION
+ * (the login shape - confirmed in openapi.json): registration signs the new account in, so
+ * this is one API call and the cookies are set from its response. `platform: 'web'` travels
+ * with it for the reason `loginHandler` sends it.
+ *
+ * This used to be register-then-login, with a `{user, signedIn: false, email}` answer for a
+ * login that failed after the account was created. There is no second call left to fail, so
+ * that state can no longer arise here; `SignUpForm` still understands the shape.
+ *
+ * The API no longer requires `password` (the mobile app registers with an email and a name
+ * and sets the password afterwards). This app's sign-up form still asks for one up front and
+ * sends it, which the API stores exactly as before.
  */
 export async function registerHandler(request: Request): Promise<Response> {
   const csrfFailure = csrfGuard(request);
@@ -227,22 +233,14 @@ export async function registerHandler(request: Request): Promise<Response> {
   const validated = await validateBody(request, RegisterSchema);
   if (!validated.ok) return validated.response;
 
-  const registerResult = await callApi('/auth/register', { method: 'POST', body: validated.data });
-  if (registerResult.kind !== 'ok') return relayFailure(registerResult);
-
-  const user = parseEnvelopeData(registerResult.json, UserSchema);
-  if (user === null) return jsonResponse(502, { message: HOUSE_SERVER_MESSAGE });
-
-  const loginResult = await callApi('/auth/login', {
+  const result = await callApi('/auth/register', {
     method: 'POST',
-    body: { email: validated.data.email, password: validated.data.password, platform: 'web' },
+    body: { ...validated.data, platform: 'web' },
   });
+  if (result.kind !== 'ok') return relayFailure(result);
 
-  const session =
-    loginResult.kind === 'ok' ? parseEnvelopeData(loginResult.json, SessionSchema) : null;
-  if (session === null) {
-    return jsonResponse(201, { user, signedIn: false, email: validated.data.email });
-  }
+  const session = parseEnvelopeData(result.json, SessionSchema);
+  if (session === null) return jsonResponse(502, { message: HOUSE_SERVER_MESSAGE });
 
   return withSetCookies(jsonResponse(201, { user: session.user }), session, Date.now());
 }

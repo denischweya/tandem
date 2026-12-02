@@ -31,6 +31,7 @@ use App\Http\Requests\Api\V1\Scheduling\ConfirmSuggestionRequest;
 use App\Http\Requests\Api\V1\Scheduling\RespondToSuggestionRequest;
 use App\Http\Requests\Api\V1\Scheduling\SearchAvailabilityRequest;
 use App\Http\Requests\Api\V1\Scheduling\SyncBusyBlocksRequest;
+use App\Http\Requests\Api\V1\SetPasswordRequest;
 use App\Http\Requests\Api\V1\UpdateProfileRequest;
 use App\Http\Requests\Api\V1\UploadAvatarRequest;
 use Dedoc\Scramble\Attributes\Response as ScrambleResponseAttribute;
@@ -305,6 +306,8 @@ it('declares every error status the application itself raises', function (): voi
         ['delete', '/me/identities/{provider}', '404'],
         // OAuthIdentitiesTest: "refuses to unlink an OAuth-only account's only identity"
         ['delete', '/me/identities/{provider}', '409'],
+        // SetPasswordTest: "refuses to replace a password that is already set"
+        ['post', '/me/password', '409'],
         // GetPlanTest: "answers one byte-identical 404 for a non-member, an unknown Plan and a
         // malformed id"
         ['get', '/plans/{plan}', '404'],
@@ -752,8 +755,8 @@ it('wraps every success response in the data envelope', function (): void {
     // and its 204). OAuth (ADR 0008) adds two enveloped (sign-in, list identities) and one
     // bodyless (unlink). Withdrawing busy blocks adds one bodyless. Texting invite links adds
     // one enveloped. The profile photo adds two enveloped (upload and remove both answer with
-    // the user).
-    expect([$enveloped, $bodyless])->toBe([42, 19]);
+    // the user). Setting a first password adds one enveloped (the user).
+    expect([$enveloped, $bodyless])->toBe([43, 19]);
 });
 
 it('publishes both session expiries as date-time, not as a bare string', function (): void {
@@ -868,6 +871,8 @@ it('publishes required-versus-optional exactly as the rules state it', function 
         'OAuthSignInRequest' => OAuthSignInRequest::class,
         // POST /me/avatar. The one multipart/form-data body in the API: a single required file.
         'UploadAvatarRequest' => UploadAvatarRequest::class,
+        // POST /me/password. One required key.
+        'SetPasswordRequest' => SetPasswordRequest::class,
     ];
 
     expect(array_keys($classes))->toEqualCanonicalizing(
@@ -1111,6 +1116,10 @@ it('publishes the IANA note on registration timezone, and no other prose anywher
         // kilobytes."), not by anyone's docblock. Client-facing and wanted: a binary part has
         // no maxLength to carry the limit, so this sentence is the only place it is published.
         'components.schemas.UploadAvatarRequest.properties.avatar.description',
+        // Deliberate, client-facing, by #[Endpoint]: which accounts this is for and that it
+        // never replaces a password are not deducible from one `password` field.
+        'paths./me/password.post.summary',
+        'paths./me/password.post.description',
     ], 'Published prose must be deliberate. Anything new here is either a client-facing '
         .'description that belongs in this list, or internal reasoning that leaked through one '
         .'of spec §5.2\'s harvest positions.');
@@ -1310,6 +1319,11 @@ it('publishes the IANA note on registration timezone, and no other prose anywher
         'components.schemas.UploadAvatarRequest.properties.avatar.description',
         'paths./me/avatar.post.responses.200.description',
         'paths./me/avatar.delete.responses.200.description',
+        // POST /me/password's #[Endpoint] title and description, which $prose allows by name.
+        'paths./me/password.post.summary',
+        'paths./me/password.post.description',
+        'paths./me/password.post.responses.200.description',
+        'paths./me/password.post.responses.409.description',
         'paths./auth/register.post.responses.201.description',
         'paths./auth/register.post.responses.429.description',
         'paths./auth/reset-password.post.responses.204.description',
