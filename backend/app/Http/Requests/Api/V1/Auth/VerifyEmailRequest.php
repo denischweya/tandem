@@ -9,13 +9,19 @@ use Illuminate\Foundation\Http\FormRequest;
 final class VerifyEmailRequest extends FormRequest
 {
     /**
-     * The signature is the authorization. hasValidSignature() recomputes the HMAC from this
-     * request's own URL and query, so a tampered or expired link fails here with a 403
-     * before any rule runs and before any user is loaded.
+     * The signature is the authorization. The HMAC is recomputed from this request's own path
+     * and query, so a tampered or expired link fails here with a 403 before any rule runs and
+     * before any user is loaded.
+     *
+     * RELATIVE, matching EmailVerificationLink: the scheme and host this request arrived on
+     * are not part of the signed string, because they are not the ones the link was minted
+     * under (see that class). The absolute check is kept only so a link mailed before this
+     * change - valid for 24 hours - is not broken by the deploy that fixes it; it can go once
+     * those have expired.
      */
     public function authorize(): bool
     {
-        return $this->hasValidSignature();
+        return $this->hasValidRelativeSignature() || $this->hasValidSignature();
     }
 
     /**

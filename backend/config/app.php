@@ -57,7 +57,12 @@ return [
     // Where a user-facing link in an email should land. Email links do not point at this API:
     // they point at the web app, which renders a page with a button that POSTs back here.
     // That is deliberate - see VerifyEmailController for why verification must not be a GET.
-    'web_url' => env('APP_WEB_URL', 'http://localhost:3000'),
+    //
+    // An unset (or empty) APP_WEB_URL falls back to APP_URL rather than straight to
+    // localhost:3000: production serves the web app and this API from one origin, so a server
+    // .env that forgot this variable still mails links that open, instead of links to the
+    // recipient's own machine. localhost:3000 remains the answer when neither is set.
+    'web_url' => env('APP_WEB_URL') ?: env('APP_URL', 'http://localhost:3000'),
 
     /*
     |--------------------------------------------------------------------------

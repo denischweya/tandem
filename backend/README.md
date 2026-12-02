@@ -71,7 +71,7 @@ To reach the API from a phone or simulator running `tandem-mobile`, `make api` a
 | Variable | Default | Notes |
 |---|---|---|
 | `APP_URL` | `http://localhost:8000` | |
-| `APP_WEB_URL` | `http://localhost:3000` | Origin used for links in emails (verify, reset, invites). Set to `http://localhost:3100` when running `apps/web`'s live Playwright suite. |
+| `APP_WEB_URL` | `http://localhost:3000` | Origin used for links in emails (verify, reset, invites): the web app, not this API. In production it must be the web app's public `https://` origin; unset, it falls back to `APP_URL`. Set to `http://localhost:3100` when running `apps/web`'s live Playwright suite. |
 | `DB_*` | `pgsql`, `127.0.0.1:5432`, `tandem`/`tandem`/`tandem` | Matches `docker-compose.yml`. |
 | `REDIS_CLIENT` | `predis` | phpredis is not installed. Cache, session and queue use Redis. |
 | `MAIL_HOST` / `MAIL_PORT` | `127.0.0.1` / `1025` | Mailpit. |
