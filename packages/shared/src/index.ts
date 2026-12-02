@@ -18,7 +18,7 @@ export {
   ResetPasswordSchema,
   ResendVerificationStatusSchema,
 } from './validation/auth';
-export { UpdateProfileSchema } from './validation/users';
+export { UpdateProfileSchema, SetPasswordSchema } from './validation/users';
 export { UserSchema, SessionSchema } from './validation/session';
 export {
   PlanResourceSchema,

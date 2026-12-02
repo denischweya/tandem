@@ -27,6 +27,11 @@ final class UserResource extends JsonResource
      * property.notFound. Going through $this is what makes @mixin User above load-bearing, so
      * renaming a model property is caught by `make stan` instead of at runtime.
      *
+     * `has_password` is false for an account registered with an email and a name only, or
+     * created through Google or Apple, until POST /me/password or a password reset gives it
+     * one. Clients use it to offer "set a password"; it says nothing an account's own session
+     * should not know.
+     *
      * @return array<string, mixed>
      */
     public function toArray(Request $request): array
@@ -35,6 +40,7 @@ final class UserResource extends JsonResource
             'id' => $this->id,
             'email' => $this->email,
             'email_verified' => $this->email_verified_at !== null,
+            'has_password' => $this->hasPassword(),
             'display_name' => $this->profile->display_name,
             'timezone' => $this->profile->timezone,
             'locale' => $this->profile->locale,

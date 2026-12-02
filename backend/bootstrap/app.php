@@ -24,6 +24,7 @@ use App\Application\Plans\PlanNotEditable;
 use App\Application\Plans\PlanNotInvitable;
 use App\Application\Plans\PlanNotVisible;
 use App\Application\Scheduling\AvailabilitySuggestionNotFound;
+use App\Application\Users\PasswordAlreadySet;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Middleware\ForceJsonResponses;
 use App\Infrastructure\Auth\OAuth\InvalidIdToken;
@@ -157,6 +158,9 @@ return Application::configure(basePath: dirname(__DIR__))
             OAuthAccountUnavailable::class,
             OAuthEmailMissing::class,
             LastSignInMethod::class,
+            // Expected control flow: a stale screen offering "set a password" to an account
+            // that has since got one.
+            PasswordAlreadySet::class,
             OAuthIdentityNotLinked::class,
             UnknownOAuthProvider::class,
         ]);
@@ -328,6 +332,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->render(fn (LastSignInMethod $e) => new JsonResponse(
             ['message' => 'This is the only way to sign in to your account. Set a password or link another account first.', 'code' => 'oauth_last_sign_in_method'],
+            409,
+        ));
+
+        $exceptions->render(fn (PasswordAlreadySet $e) => new JsonResponse(
+            ['message' => 'This account already has a password. Use "Forgot password" to change it.', 'code' => 'password_already_set'],
             409,
         ));
 

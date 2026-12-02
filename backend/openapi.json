@@ -3672,14 +3672,14 @@
                 },
                 "responses": {
                     "201": {
-                        "description": "`UserResource`",
+                        "description": "`SessionResource`",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/components/schemas/UserResource"
+                                            "$ref": "#/components/schemas/SessionResource"
                                         }
                                     },
                                     "required": [
@@ -4162,6 +4162,74 @@
                                     },
                                     "required": [
                                         "message"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/me/password": {
+            "post": {
+                "operationId": "me.password.store",
+                "description": "For an account registered with an email and a name only, or created through Google or Apple: `has_password` is `false` on the user. Sets the password and returns the user with `has_password: true`. It never replaces an existing password - that is what forgot-password is for.",
+                "summary": "Set the first password for an account that has none",
+                "tags": [
+                    "SetPassword"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SetPasswordRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`UserResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/UserResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "409": {
+                        "description": "The account already has a password (`code`: `password_already_set`). Use forgot-password to change it.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "code": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "code"
                                     ]
                                 }
                             }
@@ -5415,11 +5483,22 @@
                     "locale": {
                         "type": "string",
                         "maxLength": 10
+                    },
+                    "install_id": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "platform": {
+                        "type": "string",
+                        "enum": [
+                            "ios",
+                            "android",
+                            "web"
+                        ]
                     }
                 },
                 "required": [
                     "email",
-                    "password",
                     "display_name",
                     "timezone"
                 ],
@@ -5587,6 +5666,19 @@
                 ],
                 "title": "SessionResource"
             },
+            "SetPasswordRequest": {
+                "type": "object",
+                "properties": {
+                    "password": {
+                        "type": "string",
+                        "minLength": 8
+                    }
+                },
+                "required": [
+                    "password"
+                ],
+                "title": "SetPasswordRequest"
+            },
             "SyncBusyBlocksRequest": {
                 "type": "object",
                 "properties": {
@@ -5689,6 +5781,9 @@
                     "email_verified": {
                         "type": "boolean"
                     },
+                    "has_password": {
+                        "type": "boolean"
+                    },
                     "display_name": {
                         "type": "string"
                     },
@@ -5703,6 +5798,7 @@
                     "id",
                     "email",
                     "email_verified",
+                    "has_password",
                     "display_name",
                     "timezone",
                     "locale"

@@ -125,7 +125,7 @@ it('writes the same user.registered event Register does', function (): void {
         TimeZoneId::fromString('Europe/London'),
         'en',
         'correct horse battery staple',
-    );
+    )->user;
 
     $fromRegister = OutboxEvent::sole();
 

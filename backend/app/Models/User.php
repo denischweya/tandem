@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Domain\Shared\Clock;
+use App\Infrastructure\Auth\UnusablePasswordHash;
 use App\Infrastructure\Outbox\OutboxWriter;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -114,6 +115,15 @@ class User extends Authenticatable implements MustVerifyEmail
     public function groupMemberships(): HasMany
     {
         return $this->hasMany(GroupMember::class);
+    }
+
+    /**
+     * Whether a password has ever been set. False for an account registered with an email
+     * and a name only, or created through Google or Apple - see UnusablePasswordHash.
+     */
+    public function hasPassword(): bool
+    {
+        return ! UnusablePasswordHash::isUnusable($this->password_hash);
     }
 
     /**

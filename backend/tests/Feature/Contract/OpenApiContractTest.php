@@ -30,6 +30,7 @@ use App\Http\Requests\Api\V1\Scheduling\ConfirmSuggestionRequest;
 use App\Http\Requests\Api\V1\Scheduling\RespondToSuggestionRequest;
 use App\Http\Requests\Api\V1\Scheduling\SearchAvailabilityRequest;
 use App\Http\Requests\Api\V1\Scheduling\SyncBusyBlocksRequest;
+use App\Http\Requests\Api\V1\SetPasswordRequest;
 use App\Http\Requests\Api\V1\UpdateProfileRequest;
 use Dedoc\Scramble\Attributes\Response as ScrambleResponseAttribute;
 use Illuminate\Foundation\Http\FormRequest;
@@ -303,6 +304,8 @@ it('declares every error status the application itself raises', function (): voi
         ['delete', '/me/identities/{provider}', '404'],
         // OAuthIdentitiesTest: "refuses to unlink an OAuth-only account's only identity"
         ['delete', '/me/identities/{provider}', '409'],
+        // SetPasswordTest: "refuses to replace a password that is already set"
+        ['post', '/me/password', '409'],
         // GetPlanTest: "answers one byte-identical 404 for a non-member, an unknown Plan and a
         // malformed id"
         ['get', '/plans/{plan}', '404'],
@@ -739,8 +742,9 @@ it('wraps every success response in the data envelope', function (): void {
     // response, confirm) and one bodyless (cancel the event); people and groups add ten
     // enveloped and four bodyless. The verification-email resend adds two bodyless (its 202
     // and its 204). OAuth (ADR 0008) adds two enveloped (sign-in, list identities) and one
-    // bodyless (unlink). Withdrawing busy blocks adds one bodyless.
-    expect([$enveloped, $bodyless])->toBe([39, 19]);
+    // bodyless (unlink). Withdrawing busy blocks adds one bodyless. Setting a first password
+    // adds one enveloped (the user).
+    expect([$enveloped, $bodyless])->toBe([40, 19]);
 });
 
 it('publishes both session expiries as date-time, not as a bare string', function (): void {
@@ -851,6 +855,8 @@ it('publishes required-versus-optional exactly as the rules state it', function 
         'AddPlanMembersRequest' => AddPlanMembersRequest::class,
         // POST /auth/oauth/{provider} (ADR 0008). A body schema, no @query keys.
         'OAuthSignInRequest' => OAuthSignInRequest::class,
+        // POST /me/password. One required key.
+        'SetPasswordRequest' => SetPasswordRequest::class,
     ];
 
     expect(array_keys($classes))->toEqualCanonicalizing(
@@ -1090,6 +1096,10 @@ it('publishes the IANA note on registration timezone, and no other prose anywher
         // Deliberate, client-facing: the IANA sentence again, plus when the field is used -
         // only if the sign-in creates the account.
         'components.schemas.OAuthSignInRequest.properties.timezone.description',
+        // Deliberate, client-facing, by #[Endpoint]: which accounts this is for and that it
+        // never replaces a password are not deducible from one `password` field.
+        'paths./me/password.post.summary',
+        'paths./me/password.post.description',
     ], 'Published prose must be deliberate. Anything new here is either a client-facing '
         .'description that belongs in this list, or internal reasoning that leaked through one '
         .'of spec §5.2\'s harvest positions.');
@@ -1284,6 +1294,11 @@ it('publishes the IANA note on registration timezone, and no other prose anywher
         'paths./me/identities/{provider}.delete.responses.204.description',
         'paths./me/identities/{provider}.delete.responses.404.description',
         'paths./me/identities/{provider}.delete.responses.409.description',
+        // POST /me/password's #[Endpoint] title and description, which $prose allows by name.
+        'paths./me/password.post.summary',
+        'paths./me/password.post.description',
+        'paths./me/password.post.responses.200.description',
+        'paths./me/password.post.responses.409.description',
         'paths./auth/register.post.responses.201.description',
         'paths./auth/register.post.responses.429.description',
         'paths./auth/reset-password.post.responses.204.description',
